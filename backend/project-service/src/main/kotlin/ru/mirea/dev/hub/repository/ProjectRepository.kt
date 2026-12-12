@@ -1,0 +1,40 @@
+package ru.mirea.dev.hub.repository
+
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.Pageable
+import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
+import ru.mirea.dev.hub.model.Project
+import ru.mirea.dev.hub.model.ProjectStatus
+import ru.mirea.dev.hub.model.ProjectType
+import ru.mirea.dev.hub.model.ProjectVisibility
+import java.util.UUID
+
+interface ProjectRepository : JpaRepository<Project, UUID> {
+
+    fun findAllByOwnerId(ownerId: UUID, pageable: Pageable): Page<Project>
+
+    @Query("""
+        SELECT p FROM Project p
+        WHERE (
+            :admin = true
+            OR p.ownerId = :userId
+            OR (
+                :universityMember = true
+                AND p.visibility = :visibility
+            )
+        )
+        AND (:type IS NULL OR p.type = :type)
+        AND (:status IS NULL OR p.status = :status)
+    """)
+    fun findAllVisible(
+        @Param("userId") userId: UUID,
+        @Param("admin") admin: Boolean,
+        @Param("universityMember") universityMember: Boolean,
+        @Param("visibility") visibility: ProjectVisibility,
+        @Param("type") type: ProjectType?,
+        @Param("status") status: ProjectStatus?,
+        pageable: Pageable
+    ): Page<Project>
+}
