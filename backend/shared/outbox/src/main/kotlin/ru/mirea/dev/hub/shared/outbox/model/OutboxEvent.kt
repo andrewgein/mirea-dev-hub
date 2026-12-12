@@ -1,4 +1,4 @@
-package ru.mirea.dev.hub.model
+package ru.mirea.dev.hub.shared.outbox.model
 
 import jakarta.persistence.*
 import java.time.Instant

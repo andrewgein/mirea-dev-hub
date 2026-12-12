@@ -1,8 +1,8 @@
-package ru.mirea.dev.hub.repository
+package ru.mirea.dev.hub.shared.outbox.repository
 
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
-import ru.mirea.dev.hub.model.OutboxEvent
+import ru.mirea.dev.hub.shared.outbox.model.OutboxEvent
 import java.util.UUID
 
 interface OutboxRepository : JpaRepository<OutboxEvent, UUID> {

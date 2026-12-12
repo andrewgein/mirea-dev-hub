@@ -1,11 +1,11 @@
-package ru.mirea.dev.hub.service
+package ru.mirea.dev.hub.shared.outbox.service
 
 import org.slf4j.LoggerFactory
 import org.springframework.kafka.core.KafkaTemplate
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
-import ru.mirea.dev.hub.repository.OutboxRepository
+import ru.mirea.dev.hub.shared.outbox.repository.OutboxRepository
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 

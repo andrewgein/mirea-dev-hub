@@ -60,6 +60,12 @@ spring:
     listener:
       ack-mode: record
 
+grpc:
+  server:
+    host: 127.0.0.1
+    port: 9101
+    internal-key: ${PROFILE_GRPC_KEY}
+
 management:
   endpoints:
     web:

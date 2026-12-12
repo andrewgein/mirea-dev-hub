@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package profile.v1;
+
+option java_package = "ru.mirea.dev.hub.grpc.profile";
+option java_multiple_files = true;
+
+service ProfileRpc {
+    rpc Exists(ProfileExistsRequest)
+        returns (ProfileExistsResponse);
+}
+
+message ProfileExistsRequest {
+    string profile_id = 1;
+}
+
+message ProfileExistsResponse {
+    bool exists = 1;
+}

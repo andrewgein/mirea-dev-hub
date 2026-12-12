@@ -4,9 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
-import ru.mirea.dev.hub.model.OutboxEvent
+import ru.mirea.dev.hub.shared.outbox.model.OutboxEvent
 import ru.mirea.dev.hub.model.event.ProjectEvent
-import ru.mirea.dev.hub.repository.OutboxRepository
+import ru.mirea.dev.hub.shared.outbox.repository.OutboxRepository
 
 @Service
 class EventPublisher(

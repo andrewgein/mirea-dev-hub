@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package project.v1;
+
+option java_package = "ru.mirea.dev.hub.grpc.project";
+option java_multiple_files = true;
+
+service ProjectRpc {
+    rpc GetProject(GetProjectRequest)
+        returns (GetProjectResponse);
+}
+
+message GetProjectRequest {
+    string project_id = 1;
+}
+
+message GetProjectResponse {
+    string project_id = 1;
+    string owner_id = 2;
+    string visibility = 3;
+    string status = 4;
+}

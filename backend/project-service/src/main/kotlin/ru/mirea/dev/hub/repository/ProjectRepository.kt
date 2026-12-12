@@ -24,6 +24,7 @@ interface ProjectRepository : JpaRepository<Project, UUID> {
                 :universityMember = true
                 AND p.visibility = :visibility
             )
+            OR p.id IN :memberProjectIds
         )
         AND (:type IS NULL OR p.type = :type)
         AND (:status IS NULL OR p.status = :status)

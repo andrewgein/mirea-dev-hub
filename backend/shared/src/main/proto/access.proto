@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package access.v1;
+
+option java_package = "ru.mirea.dev.hub.grpc.access";
+option java_multiple_files = true;
+
+service AccessRpc {
+    rpc GetPermissions(GetPermissionsRequest)
+        returns (GetPermissionsResponse);
+
+    rpc ListMemberProjects(ListMemberProjectsRequest)
+        returns (ListMemberProjectsResponse);
+}
+
+enum Permission {
+    PERMISSION_UNSPECIFIED = 0;
+
+    READ_PROJECT = 1;
+    EDIT_PROJECT = 2;
+
+    READ_REPOSITORY = 3;
+    WRITE_REPOSITORY = 4;
+    MANAGE_REPOSITORIES = 5;
+
+    VIEW_MEMBERS = 6;
+    MANAGE_MEMBERS = 7;
+
+    ARCHIVE_PROJECT = 8;
+    CHANGE_VISIBILITY = 9;
+}
+
+message GetPermissionsRequest {
+    string project_id = 1;
+}
+
+message GetPermissionsResponse {
+    repeated Permission permissions = 1;
+}
+
+message ListMemberProjectsRequest {}
+
+message ListMemberProjectsResponse {
+    repeated string project_ids = 1;
+}

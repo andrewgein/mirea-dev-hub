@@ -10,23 +10,32 @@ import ru.mirea.dev.hub.model.*
 import ru.mirea.dev.hub.model.event.ProjectEvent
 import ru.mirea.dev.hub.model.event.ProjectEventType
 import ru.mirea.dev.hub.repository.ProjectRepository
+import ru.mirea.dev.hub.client.AccessClient
 import java.time.Instant
 import java.util.UUID
 
 @Service
 class ProjectService(
     private val projectRepository: ProjectRepository,
-    private val eventPublisher: EventPublisher
+    private val eventPublisher: EventPublisher,
+    private val accessClient: AccessClient
 ) {
+
 
     @Transactional(readOnly = true)
     fun findAll(actor: ProjectActor, type: ProjectType?, status: ProjectStatus?, pageable: Pageable): Page<Project> {
+        val memberProjectIds = if (actor.isAdmin) {
+            emptyList()
+        } else {
+            accessClient.findMemberProjectIds()
+        }
 
         return projectRepository.findAllVisible(
             userId = actor.id,
             admin = actor.isAdmin,
             universityMember = actor.isUniversityMember,
             visibility = ProjectVisibility.UNIVERSITY,
+            memberProjectIds = memberProjectIds,
             type = type,
             status = status,
             pageable = pageable
@@ -41,14 +50,22 @@ class ProjectService(
     @Transactional(readOnly = true)
     fun findById(id: UUID, actor: ProjectActor): Project {
         val project = getProject(id)
-        if (!canRead(project, actor)) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found")
-        }
+        requirePermission(
+            accessClient.getPermissions(id),
+            ProjectPermission.READ_PROJECT
+        )
+
         return project
     }
 
     @Transactional
-    fun create(ownerId: UUID, name: String, description: String, type: ProjectType, visibility: ProjectVisibility): Project {
+    fun create(
+        ownerId: UUID,
+        name: String,
+        description: String,
+        type: ProjectType,
+        visibility: ProjectVisibility
+    ): Project {
         val project = projectRepository.saveAndFlush(
             Project(
                 ownerId = ownerId,
@@ -64,10 +81,29 @@ class ProjectService(
     }
 
     @Transactional
-    fun update(id: UUID, actor: ProjectActor, name: String, description: String, type: ProjectType, status: ProjectStatus, visibility: ProjectVisibility): Project {
+    fun update(
+        id: UUID,
+        actor: ProjectActor,
+        name: String,
+        description: String,
+        type: ProjectType,
+        status: ProjectStatus,
+        visibility: ProjectVisibility
+    ): Project {
 
         val project = getProject(id)
-        requireWriteAccess(project, actor)
+        val permissions = accessClient.getPermissions(id)
+        requirePermission(permissions, ProjectPermission.EDIT_PROJECT)
+        if (project.visibility != visibility) {
+            requirePermission(permissions, ProjectPermission.CHANGE_VISIBILITY)
+        }
+
+        if (project.status != status &&
+            (status == ProjectStatus.ARCHIVED || project.status == ProjectStatus.ARCHIVED)
+        ) {
+
+            requirePermission(permissions, ProjectPermission.ARCHIVE_PROJECT)
+        }
         val previousStatus = project.status
         val normalizedName = name.trim()
         val normalizedDescription = description.trim()
@@ -99,7 +135,7 @@ class ProjectService(
             ProjectEventType.PROJECT_UPDATED
         }
 
-        eventPublisher.publish(ProjectEvent.from( eventType, project))
+        eventPublisher.publish(ProjectEvent.from(eventType, project))
 
         return project
     }
@@ -109,7 +145,8 @@ class ProjectService(
 
         val project = getProject(id)
 
-        requireWriteAccess(project, actor)
+        requirePermission(accessClient.getPermissions(id), ProjectPermission.ARCHIVE_PROJECT)
+
 
         if (project.status == ProjectStatus.ARCHIVED) {
             return project
@@ -127,20 +164,16 @@ class ProjectService(
 
     private fun getProject(id: UUID): Project {
         return projectRepository.findById(id).orElseThrow {
-            ResponseStatusException( HttpStatus.NOT_FOUND, "Project not found")
+            ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found")
         }
     }
 
-    private fun canRead(project: Project, actor: ProjectActor): Boolean {
-        return actor.isAdmin || project.ownerId == actor.id ||
-            (actor.isUniversityMember && project.visibility == ProjectVisibility.UNIVERSITY)
-    }
+    private fun requirePermission(permissions: Set<ProjectPermission>, permission: ProjectPermission) {
+        if (ProjectPermission.READ_PROJECT !in permissions) {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found")
+        }
 
-    private fun requireWriteAccess(project: Project, actor: ProjectActor) {
-        if (!canRead(project, actor)) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found") }
-
-        if (!actor.isAdmin && project.ownerId != actor.id) {
+        if (permission !in permissions) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied")
         }
     }

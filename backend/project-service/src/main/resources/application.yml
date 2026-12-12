@@ -55,6 +55,18 @@ spring:
         request.timeout.ms: 5000
         delivery.timeout.ms: 15000
 
+
+grpc:
+  server:
+    host: 127.0.0.1
+    port: 9103
+    internal-key: ${PROJECT_GRPC_KEY}
+
+  client:
+    access:
+      address: ${ACCESS_GRPC_ADDRESS:127.0.0.1:9104}
+      internal-key: ${ACCESS_GRPC_KEY}
+
 outbox:
   poll-interval-ms: 1000
 

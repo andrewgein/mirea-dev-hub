@@ -1,0 +1,133 @@
+package ru.mirea.dev.hub.service
+
+import org.springframework.http.HttpStatus
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.server.ResponseStatusException
+import ru.mirea.dev.hub.client.ProfileClient
+import ru.mirea.dev.hub.client.ProjectClient
+import ru.mirea.dev.hub.model.*
+import ru.mirea.dev.hub.model.event.ProjectMemberChangedEvent
+import ru.mirea.dev.hub.repository.ProjectMemberRepository
+import java.time.Instant
+import java.util.UUID
+
+@Service
+class AccessService(
+    private val memberRepository: ProjectMemberRepository,
+    private val projectClient: ProjectClient,
+    private val profileClient: ProfileClient,
+    private val eventPublisher: EventPublisher
+) {
+
+    @Transactional(readOnly = true)
+    fun getPermissions(projectId: UUID, actor: AccessActor): Set<ProjectPermission> {
+        val project = projectClient.getProject(projectId)
+        return resolvePermissions(project, actor)
+    }
+
+    @Transactional(readOnly = true)
+    fun findMemberProjectIds(userId: UUID): List<UUID> {
+        return memberRepository.findMemberProjectIds(userId)
+    }
+
+    @Transactional(readOnly = true)
+    fun findMembers(projectId: UUID, actor: AccessActor): List<ProjectMember> {
+        val project = projectClient.getProject(projectId)
+        val permissions = resolvePermissions(project, actor)
+        requirePermission(permissions, ProjectPermission.VIEW_MEMBERS)
+        return memberRepository.findAllByProjectIdAndActiveTrue(projectId)
+    }
+
+    @Transactional
+    fun setMember(projectId: UUID, userId: UUID, role: ProjectRole, actor: AccessActor): ProjectMember {
+        val project = projectClient.getProject(projectId)
+        requirePermission(resolvePermissions(project, actor), ProjectPermission.MANAGE_MEMBERS)
+
+        if (project.ownerId == userId) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Project owner cannot be assigned a member role")
+        }
+
+        val existing = memberRepository.findByProjectIdAndUserId(projectId, userId)
+
+        if (existing != null && existing.active && existing.role == role) {
+            return existing
+        }
+
+        if (!profileClient.exists(userId)) {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "User profile not found")
+        }
+
+        val member = existing ?: ProjectMember(
+            projectId = projectId,
+            userId = userId,
+            role = role
+        )
+
+        member.role = role
+        member.active = true
+        member.updatedAt = Instant.now()
+
+        val savedMember = memberRepository.saveAndFlush(member)
+
+        eventPublisher.publish(ProjectMemberChangedEvent.from(savedMember))
+
+        return savedMember
+    }
+
+    @Transactional
+    fun removeMember(projectId: UUID, userId: UUID, actor: AccessActor) {
+        val project = projectClient.getProject(projectId)
+        requirePermission(resolvePermissions(project, actor), ProjectPermission.MANAGE_MEMBERS)
+
+        if (project.ownerId == userId) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Project owner cannot be removed")
+        }
+
+        val member = memberRepository.findByProjectIdAndUserId(projectId, userId) ?: return
+
+        if (!member.active) {
+            return
+        }
+
+        member.active = false
+        member.updatedAt = Instant.now()
+
+        memberRepository.flush()
+
+        eventPublisher.publish(ProjectMemberChangedEvent.from(member))
+    }
+
+    private fun resolvePermissions(project: ProjectAccessInfo, actor: AccessActor): Set<ProjectPermission> {
+
+        if (actor.isAdmin || project.ownerId == actor.id) {
+            return ProjectPermission.entries.toSet()
+        }
+
+        val member = memberRepository.findByProjectIdAndUserId(project.id, actor.id)
+
+        val memberPermissions = if (member != null && member.active) {
+            member.role.permissions
+        } else {
+            emptySet()
+        }
+
+        val visibilityPermissions = if (actor.isUniversityMember && project.visibility == "UNIVERSITY") {
+            setOf(ProjectPermission.READ_PROJECT)
+        } else {
+            emptySet()
+        }
+
+        return memberPermissions + visibilityPermissions
+    }
+
+    private fun requirePermission(permissions: Set<ProjectPermission>, permission: ProjectPermission) {
+        if (ProjectPermission.READ_PROJECT !in permissions) {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found")
+        }
+
+        if (permission !in permissions) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied")
+        }
+    }
+}

@@ -27,6 +27,8 @@ allOpen {
 }
 
 dependencies {
+    implementation(project(":grpc-contracts"))
+    implementation("io.grpc:grpc-netty-shaded:1.68.1")
     implementation(project(":kafka-contracts"))
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
