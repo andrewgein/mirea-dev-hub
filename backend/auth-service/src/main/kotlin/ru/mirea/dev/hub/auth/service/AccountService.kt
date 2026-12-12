@@ -1,5 +1,6 @@
 package ru.mirea.dev.hub.auth.service
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.security.crypto.password.PasswordEncoder
@@ -9,7 +10,11 @@ import org.springframework.web.server.ResponseStatusException
 import ru.mirea.dev.hub.auth.config.AuthProperties
 import ru.mirea.dev.hub.auth.model.Account
 import ru.mirea.dev.hub.auth.model.Role
+import ru.mirea.dev.hub.auth.model.OutboxEvent
 import ru.mirea.dev.hub.auth.repository.AccountRepository
+import ru.mirea.dev.hub.auth.repository.OutboxRepository
+import ru.mirea.dev.hub.contracts.AccountRegisteredEvent
+import java.time.Instant
 import java.util.Locale
 import java.util.UUID
 
@@ -17,7 +22,9 @@ import java.util.UUID
 class AccountService(
     private val accountRepository: AccountRepository,
     private val passwordEncoder: PasswordEncoder,
-    private val authProperties: AuthProperties
+    private val authProperties: AuthProperties,
+    private val outboxRepository: OutboxRepository,
+    private val objectMapper: ObjectMapper
 ) {
 
     @Transactional
@@ -47,11 +54,29 @@ class AccountService(
             passwordHash = passwordEncoder.encode(password)
         )
 
-        return try {
+        val savedAccount = try {
             accountRepository.saveAndFlush(account)
         } catch (exception: DataIntegrityViolationException) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "Account could not be created")
         }
+
+        val event = AccountRegisteredEvent(
+            accountId = requireNotNull(savedAccount.id),
+            username = savedAccount.username,
+            eventId = UUID.randomUUID(),
+            occurredAt = Instant.now()
+        )
+
+        outboxRepository.save(
+            OutboxEvent(
+                id = event.eventId,
+                aggregateId = event.accountId,
+                topic = "auth.account-registered.v1",
+                payload = objectMapper.writeValueAsString(event)
+            )
+        )
+
+        return savedAccount
     }
 
     @Transactional(readOnly = true)
