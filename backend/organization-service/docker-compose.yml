@@ -1,0 +1,28 @@
+services:
+
+  organization-db:
+    image: postgres:17-alpine
+    container_name: organization-db
+
+    environment:
+      POSTGRES_DB: mdh_organization
+      POSTGRES_USER: postgres
+      # Local development only: allow connections without a password.
+      POSTGRES_HOST_AUTH_METHOD: trust
+
+    ports:
+      - "127.0.0.1:5432:5432"
+
+    volumes:
+      - organization-db-data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d mdh_organization"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+    restart: unless-stopped
+
+volumes:
+  organization-db-data:
