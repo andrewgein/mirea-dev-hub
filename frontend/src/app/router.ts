@@ -1,0 +1,33 @@
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+
+const routes: RouteRecordRaw[] = [
+  { path: '/', redirect: '/projects' },
+  { path: '/register', component: () => import('../pages/register/RegisterPage.vue') },
+  { path: '/projects', component: () => import('../pages/projects/ProjectCatalogPage.vue') },
+  { path: '/projects/mine', component: () => import('../pages/projects/ProjectCatalogPage.vue'), meta: { mine: true } },
+  { path: '/projects/new', component: () => import('../pages/projects/NewProjectPage.vue') },
+  {
+    path: '/projects/:id',
+    component: () => import('../pages/projects/ProjectOverviewPage.vue'),
+    children: [
+      { path: '', component: () => import('../pages/projects/ProjectSummaryPage.vue') },
+      { path: 'repositories', component: () => import('../pages/projects/RepositoriesPage.vue') },
+      { path: 'requirements', component: () => import('../pages/projects/RequirementsPage.vue') },
+      { path: 'assessments', component: () => import('../pages/projects/AssessmentsPage.vue') },
+      { path: 'implementation', component: () => import('../pages/projects/ImplementationPage.vue') },
+      { path: 'members', component: () => import('../pages/projects/MembersPage.vue') },
+      { path: 'settings', component: () => import('../pages/projects/ProjectSettingsPage.vue') },
+    ],
+  },
+  { path: '/profile', component: () => import('../pages/profile/ProfilePage.vue') },
+  { path: '/settings/git', component: () => import('../pages/profile/GitSettingsPage.vue') },
+  { path: '/organization', component: () => import('../pages/organization/OrganizationPage.vue') },
+  { path: '/admin/accounts', component: () => import('../pages/admin/AccountsPage.vue') },
+  { path: '/:pathMatch(.*)*', component: () => import('../pages/not-found/NotFoundPage.vue') },
+]
+
+export const router = createRouter({
+  history: createWebHistory(),
+  routes,
+  scrollBehavior: () => ({ top: 0 }),
+})
