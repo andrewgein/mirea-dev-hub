@@ -1,4 +1,4 @@
-package ru.mirea.dev.hub.config
+package ru.mirea.dev.hub.gateway.config
 
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration

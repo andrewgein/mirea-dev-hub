@@ -1,4 +1,4 @@
-package ru.mirea.dev.hub.controller
+package ru.mirea.dev.hub.gateway.controller
 
 import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
@@ -12,9 +12,9 @@ import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.server.ServerWebExchange
 import reactor.core.publisher.Mono
-import ru.mirea.dev.hub.controller.dto.CsrfResponse
-import ru.mirea.dev.hub.controller.dto.SessionResponse
-import ru.mirea.dev.hub.service.SessionTokenService
+import ru.mirea.dev.hub.gateway.controller.dto.CsrfResponse
+import ru.mirea.dev.hub.gateway.controller.dto.SessionResponse
+import ru.mirea.dev.hub.gateway.service.SessionTokenService
 import java.util.UUID
 
 @RestController

@@ -1,4 +1,4 @@
-package ru.mirea.dev.hub
+package ru.mirea.dev.hub.gateway
 
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication

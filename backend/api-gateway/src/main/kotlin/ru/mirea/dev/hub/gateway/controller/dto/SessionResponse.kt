@@ -1,4 +1,4 @@
-package ru.mirea.dev.hub.controller.dto
+package ru.mirea.dev.hub.gateway.controller.dto
 
 import java.util.UUID
 

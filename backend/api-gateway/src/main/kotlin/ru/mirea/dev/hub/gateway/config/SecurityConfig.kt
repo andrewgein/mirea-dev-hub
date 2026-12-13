@@ -1,4 +1,4 @@
-package ru.mirea.dev.hub.config
+package ru.mirea.dev.hub.gateway.config
 
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
@@ -17,7 +17,7 @@ import org.springframework.security.web.server.authentication.RedirectServerAuth
 import org.springframework.security.web.server.authentication.logout.DelegatingServerLogoutHandler
 import org.springframework.security.web.server.authentication.logout.SecurityContextServerLogoutHandler
 import org.springframework.security.web.server.authentication.logout.ServerLogoutHandler
-import ru.mirea.dev.hub.service.SessionTokenService
+import ru.mirea.dev.hub.gateway.service.SessionTokenService
 import org.springframework.security.web.server.authentication.logout.WebSessionServerLogoutHandler
 import org.springframework.security.web.server.context.WebSessionServerSecurityContextRepository
 import org.springframework.security.web.server.csrf.WebSessionServerCsrfTokenRepository

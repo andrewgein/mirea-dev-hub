@@ -1,4 +1,4 @@
-package ru.mirea.dev.hub.service
+package ru.mirea.dev.hub.gateway.service
 
 import org.springframework.http.HttpStatus
 import org.springframework.scheduling.annotation.Scheduled
