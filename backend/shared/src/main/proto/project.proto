@@ -21,6 +21,9 @@ service ProjectRpc {
 
     rpc ChangeOwner(ChangeOwnerRequest)
         returns (GetProjectResponse);
+
+    rpc GetVisibleProjects(GetVisibleProjectsRequest)
+        returns (GetVisibleProjectsResponse);
 }
 
 message GetProjectRequest {
@@ -54,4 +57,29 @@ message ChangeOwnerRequest {
     string operation_id = 2;
     string expected_owner_id = 3;
     string new_owner_id = 4;
+}
+
+message GetVisibleProjectsRequest {
+    repeated string project_ids = 1;
+}
+
+message GetVisibleProjectsResponse {
+    repeated VisibleProject projects = 1;
+}
+
+message VisibleProject {
+    string project_id = 1;
+    string owner_id = 2;
+
+    string name = 3;
+    string description = 4;
+
+    string type = 5;
+    string status = 6;
+    string visibility = 7;
+
+    string created_at = 8;
+    string updated_at = 9;
+
+    int64 version = 10;
 }

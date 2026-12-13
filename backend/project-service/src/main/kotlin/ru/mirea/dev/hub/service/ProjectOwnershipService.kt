@@ -7,7 +7,6 @@ import org.springframework.web.server.ResponseStatusException
 import ru.mirea.dev.hub.model.Project
 import ru.mirea.dev.hub.model.ProjectStatus
 import ru.mirea.dev.hub.model.ProjectVisibility
-import ru.mirea.dev.hub.model.event.ProjectEvent
 import ru.mirea.dev.hub.model.event.ProjectEventType
 import ru.mirea.dev.hub.repository.ProjectRepository
 import java.time.Instant
@@ -46,7 +45,7 @@ class ProjectOwnershipService(
 
         repository.flush()
 
-        eventPublisher.publish(ProjectEvent.from(ProjectEventType.PROJECT_UPDATED, project))
+        eventPublisher.publish(ProjectEventType.PROJECT_UPDATED, project)
         return project
     }
 

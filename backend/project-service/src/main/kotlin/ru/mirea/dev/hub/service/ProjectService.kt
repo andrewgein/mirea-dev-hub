@@ -7,7 +7,6 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import ru.mirea.dev.hub.model.*
-import ru.mirea.dev.hub.model.event.ProjectEvent
 import ru.mirea.dev.hub.model.event.ProjectEventType
 import ru.mirea.dev.hub.repository.ProjectRepository
 import ru.mirea.dev.hub.client.AccessClient
@@ -59,6 +58,23 @@ class ProjectService(
         return project
     }
 
+    @Transactional(readOnly = true)
+    fun findVisibleByIds(ids: Collection<UUID>, actor: ProjectActor, token: String): List<Project> {
+        if (ids.isEmpty()) {
+            return emptyList()
+        }
+
+        val memberProjectIds = if (actor.isAdmin) {
+            emptySet()
+        } else {
+            accessClient.findMemberProjectIds(token)
+        }
+        return projectRepository.findAllById(ids).filter { project ->
+            actor.isAdmin || project.ownerId == actor.id || project.id in memberProjectIds ||
+                    (actor.isUniversityMember && project.visibility == ProjectVisibility.UNIVERSITY)
+        }
+    }
+
     @Transactional
     fun create(
         ownerId: UUID,
@@ -77,7 +93,7 @@ class ProjectService(
             )
         )
 
-        eventPublisher.publish(ProjectEvent.from(ProjectEventType.PROJECT_CREATED, project))
+        eventPublisher.publish(ProjectEventType.PROJECT_CREATED, project)
         return project
     }
 
@@ -139,7 +155,7 @@ class ProjectService(
             ProjectEventType.PROJECT_UPDATED
         }
 
-        eventPublisher.publish(ProjectEvent.from(eventType, project))
+        eventPublisher.publish(eventType, project)
 
         return project
     }
@@ -163,7 +179,7 @@ class ProjectService(
 
         projectRepository.flush()
 
-        eventPublisher.publish(ProjectEvent.from(ProjectEventType.PROJECT_ARCHIVED, project))
+        eventPublisher.publish(ProjectEventType.PROJECT_ARCHIVED, project)
 
         return project
     }
