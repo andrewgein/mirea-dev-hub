@@ -1,0 +1,5 @@
+/deploy/.env
+/deploy/secrets/
+/deploy/releases/
+/deploy/current-image-tag
+.DS_Store

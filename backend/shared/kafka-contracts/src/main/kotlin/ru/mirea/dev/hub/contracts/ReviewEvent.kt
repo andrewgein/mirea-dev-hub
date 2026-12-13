@@ -7,6 +7,7 @@ data class ReviewEvent(
     val type: String,
     val projectId: UUID,
     val actorId: UUID?,
+    val authorId: UUID? = null,
     val requirementId: UUID? = null,
     val repositoryId: UUID? = null,
     val assessmentId: UUID? = null,

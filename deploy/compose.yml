@@ -1,0 +1,365 @@
+name: mirea-dev-hub
+
+x-app: &app
+  restart: unless-stopped
+  mem_limit: ${APP_MEMORY_LIMIT:-512m}
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging:
+    options: {max-size: 10m, max-file: "3"}
+  depends_on:
+    postgres: {condition: service_healthy}
+    kafka: {condition: service_healthy}
+    auth-service: {condition: service_healthy}
+
+x-env: &env
+  AUTH_ISSUER: ${AUTH_ISSUER:?Set AUTH_ISSUER}
+  AUTH_JWK_SET_URI: http://auth-service:9000/oauth2/jwks
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD}
+      PROFILE_DB_PASSWORD: ${PROFILE_DB_PASSWORD:?Set PROFILE_DB_PASSWORD}
+      ORGANIZATION_DB_PASSWORD: ${ORGANIZATION_DB_PASSWORD:?Set ORGANIZATION_DB_PASSWORD}
+      PROJECT_DB_PASSWORD: ${PROJECT_DB_PASSWORD:?Set PROJECT_DB_PASSWORD}
+      ACCESS_DB_PASSWORD: ${ACCESS_DB_PASSWORD:?Set ACCESS_DB_PASSWORD}
+      REPOSITORY_DB_PASSWORD: ${REPOSITORY_DB_PASSWORD:?Set REPOSITORY_DB_PASSWORD}
+      IMPLEMENTATION_DB_PASSWORD: ${IMPLEMENTATION_DB_PASSWORD:?Set IMPLEMENTATION_DB_PASSWORD}
+      REVIEW_DB_PASSWORD: ${REVIEW_DB_PASSWORD:?Set REVIEW_DB_PASSWORD}
+      TRANSFER_DB_PASSWORD: ${TRANSFER_DB_PASSWORD:?Set TRANSFER_DB_PASSWORD}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD}
+      GITEA_DB_PASSWORD: ${GITEA_DB_PASSWORD:?Set GITEA_DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init.sh:/docker-entrypoint-initdb.d/10-devhub.sh:ro
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  kafka:
+    image: apache/kafka:4.0.2
+    restart: unless-stopped
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes: [kafka-data:/var/lib/kafka/data]
+    healthcheck:
+      test: [CMD-SHELL, "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null"]
+      interval: 10s
+      timeout: 10s
+      start_period: 30s
+      retries: 15
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    command: [sh, -c, 'exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"']
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  opensearch:
+    image: opensearchproject/opensearch:3.10.1
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      DISABLE_SECURITY_PLUGIN: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms1g -Xmx1g
+      bootstrap.memory_lock: "true"
+    ulimits:
+      memlock: {soft: -1, hard: -1}
+      nofile: {soft: 65536, hard: 65536}
+    volumes: [opensearch-data:/usr/share/opensearch/data]
+    healthcheck:
+      test: [CMD-SHELL, "curl -fsS 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null"]
+      interval: 10s
+      timeout: 10s
+      start_period: 60s
+      retries: 20
+
+  gitea:
+    image: docker.gitea.com/gitea:1.27.3
+    restart: unless-stopped
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      GITEA__database__DB_TYPE: postgres
+      GITEA__database__HOST: postgres:5432
+      GITEA__database__NAME: gitea
+      GITEA__database__USER: gitea
+      GITEA__database__PASSWD: ${GITEA_DB_PASSWORD:?Set GITEA_DB_PASSWORD}
+      GITEA__security__INSTALL_LOCK: "true"
+      GITEA__server__ROOT_URL: ${GATEWAY_PUBLIC_ORIGIN:?Set GATEWAY_PUBLIC_ORIGIN}/
+      GITEA__server__DISABLE_SSH: "true"
+      GITEA__service__DISABLE_REGISTRATION: "true"
+      GITEA__service__REQUIRE_SIGNIN_VIEW: "true"
+      GITEA__service__ENABLE_BASIC_AUTHENTICATION: "true"
+      GITEA__repository__ENABLE_PUSH_CREATE_USER: "false"
+      GITEA__repository__ENABLE_PUSH_CREATE_ORG: "false"
+      GITEA__actions__ENABLED: "false"
+    ports: ["127.0.0.1:${GITEA_ADMIN_PORT:-3000}:3000"]
+    volumes: [gitea-data:/data]
+    healthcheck:
+      test: [CMD-SHELL, "wget -q --spider http://127.0.0.1:3000/api/healthz"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 20
+
+  auth-service:
+    <<: *app
+    image: ${IMAGE_PREFIX:?Set IMAGE_PREFIX}/auth-service:${IMAGE_TAG:?Set IMAGE_TAG}
+    depends_on:
+      postgres: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+    environment:
+      <<: *env
+      SERVER_PORT: "9000"
+      DB_URL: jdbc:postgresql://postgres:5432/mdh_auth
+      DB_USERNAME: auth
+      DB_PASSWORD: ${AUTH_DB_PASSWORD}
+      AUTH_COOKIE_SECURE: "true"
+      AUTH_KEY_STORE: /run/secrets/signing.p12
+      AUTH_KEY_STORE_PASSWORD: ${AUTH_KEY_STORE_PASSWORD:?Set AUTH_KEY_STORE_PASSWORD}
+      GATEWAY_PUBLIC_ORIGIN: ${GATEWAY_PUBLIC_ORIGIN:?Set GATEWAY_PUBLIC_ORIGIN}
+      GATEWAY_CLIENT_SECRET: ${GATEWAY_CLIENT_SECRET:?Set GATEWAY_CLIENT_SECRET}
+      GITEA_CLIENT_SECRET: ${GITEA_CLIENT_SECRET:?Set GITEA_CLIENT_SECRET}
+      GITEA_REDIRECT_URI: ${GATEWAY_PUBLIC_ORIGIN}/user/oauth2/forge/callback
+    volumes: ["./secrets/signing.p12:/run/secrets/signing.p12:ro"]
+
+  profile-service:
+    <<: *app
+    image: ${IMAGE_PREFIX}/profile-service:${IMAGE_TAG}
+    environment:
+      <<: *env
+      SERVER_PORT: "9001"
+      DB_URL: jdbc:postgresql://postgres:5432/mdh_profile
+      DB_USERNAME: profile
+      DB_PASSWORD: ${PROFILE_DB_PASSWORD}
+      PROFILE_GRPC_KEY: ${PROFILE_GRPC_KEY:?Set PROFILE_GRPC_KEY}
+      GRPC_SERVER_HOST: 0.0.0.0
+
+  organization-service:
+    <<: *app
+    image: ${IMAGE_PREFIX}/organization-service:${IMAGE_TAG}
+    environment:
+      <<: *env
+      SERVER_PORT: "9002"
+      DB_URL: jdbc:postgresql://postgres:5432/mdh_organization
+      DB_USERNAME: organization
+      DB_PASSWORD: ${ORGANIZATION_DB_PASSWORD}
+
+  project-service:
+    <<: *app
+    image: ${IMAGE_PREFIX}/project-service:${IMAGE_TAG}
+    environment:
+      <<: *env
+      SERVER_PORT: "9003"
+      DB_URL: jdbc:postgresql://postgres:5432/mdh_project
+      DB_USERNAME: project
+      DB_PASSWORD: ${PROJECT_DB_PASSWORD}
+      PROJECT_GRPC_KEY: ${PROJECT_GRPC_KEY:?Set PROJECT_GRPC_KEY}
+      ACCESS_GRPC_KEY: ${ACCESS_GRPC_KEY:?Set ACCESS_GRPC_KEY}
+      ACCESS_GRPC_ADDRESS: access-service:9104
+      GRPC_SERVER_HOST: 0.0.0.0
+
+  access-service:
+    <<: *app
+    image: ${IMAGE_PREFIX}/access-service:${IMAGE_TAG}
+    environment:
+      <<: *env
+      SERVER_PORT: "9004"
+      DB_URL: jdbc:postgresql://postgres:5432/mdh_access
+      DB_USERNAME: access
+      DB_PASSWORD: ${ACCESS_DB_PASSWORD}
+      ACCESS_GRPC_KEY: ${ACCESS_GRPC_KEY}
+      PROJECT_GRPC_KEY: ${PROJECT_GRPC_KEY}
+      PROFILE_GRPC_KEY: ${PROFILE_GRPC_KEY}
+      PROJECT_GRPC_ADDRESS: project-service:9103
+      PROFILE_GRPC_ADDRESS: profile-service:9101
+      GRPC_SERVER_HOST: 0.0.0.0
+
+  repository-service:
+    <<: *app
+    image: ${IMAGE_PREFIX}/repository-service:${IMAGE_TAG}
+    depends_on:
+      postgres: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+      auth-service: {condition: service_healthy}
+      gitea: {condition: service_healthy}
+    environment:
+      <<: *env
+      SERVER_PORT: "9005"
+      DB_URL: jdbc:postgresql://postgres:5432/mdh_repository
+      DB_USERNAME: repository
+      DB_PASSWORD: ${REPOSITORY_DB_PASSWORD}
+      REPOSITORY_GRPC_KEY: ${REPOSITORY_GRPC_KEY:?Set REPOSITORY_GRPC_KEY}
+      ACCESS_GRPC_KEY: ${ACCESS_GRPC_KEY}
+      PROJECT_GRPC_KEY: ${PROJECT_GRPC_KEY}
+      ACCESS_GRPC_ADDRESS: access-service:9104
+      PROJECT_GRPC_ADDRESS: project-service:9103
+      GRPC_SERVER_HOST: 0.0.0.0
+      GITEA_URL: http://gitea:3000
+      GIT_PUBLIC_URL: ${GATEWAY_PUBLIC_ORIGIN}
+      GITEA_ADMIN_USERNAME: ${GITEA_ADMIN_USERNAME:?Set GITEA_ADMIN_USERNAME}
+      GITEA_ADMIN_TOKEN: ${GITEA_ADMIN_TOKEN:?Set GITEA_ADMIN_TOKEN}
+      GITEA_WEBHOOK_SECRET: ${GITEA_WEBHOOK_SECRET:?Set GITEA_WEBHOOK_SECRET}
+
+  implementation-service:
+    <<: *app
+    image: ${IMAGE_PREFIX}/implementation-service:${IMAGE_TAG}
+    environment:
+      <<: *env
+      SERVER_PORT: "9006"
+      DB_URL: jdbc:postgresql://postgres:5432/mdh_implementation
+      DB_USERNAME: implementation
+      DB_PASSWORD: ${IMPLEMENTATION_DB_PASSWORD}
+      ACCESS_GRPC_KEY: ${ACCESS_GRPC_KEY}
+      PROJECT_GRPC_KEY: ${PROJECT_GRPC_KEY}
+      REVIEW_GRPC_KEY: ${REVIEW_GRPC_KEY:?Set REVIEW_GRPC_KEY}
+      ACCESS_GRPC_ADDRESS: access-service:9104
+      PROJECT_GRPC_ADDRESS: project-service:9103
+      REVIEW_GRPC_ADDRESS: review-service:9107
+
+  review-service:
+    <<: *app
+    image: ${IMAGE_PREFIX}/review-service:${IMAGE_TAG}
+    environment:
+      <<: *env
+      SERVER_PORT: "9007"
+      DB_URL: jdbc:postgresql://postgres:5432/mdh_review
+      DB_USERNAME: review
+      DB_PASSWORD: ${REVIEW_DB_PASSWORD}
+      REVIEW_GRPC_KEY: ${REVIEW_GRPC_KEY}
+      ACCESS_GRPC_KEY: ${ACCESS_GRPC_KEY}
+      REPOSITORY_GRPC_KEY: ${REPOSITORY_GRPC_KEY}
+      PROJECT_GRPC_KEY: ${PROJECT_GRPC_KEY}
+      ACCESS_GRPC_ADDRESS: access-service:9104
+      REPOSITORY_GRPC_ADDRESS: repository-service:9105
+      PROJECT_GRPC_ADDRESS: project-service:9103
+      GRPC_SERVER_HOST: 0.0.0.0
+
+  transfer-service:
+    <<: *app
+    image: ${IMAGE_PREFIX}/transfer-service:${IMAGE_TAG}
+    environment:
+      <<: *env
+      SERVER_PORT: "9008"
+      DB_URL: jdbc:postgresql://postgres:5432/mdh_transfer
+      DB_USERNAME: transfer
+      DB_PASSWORD: ${TRANSFER_DB_PASSWORD}
+      PROJECT_GRPC_KEY: ${PROJECT_GRPC_KEY}
+      ACCESS_GRPC_KEY: ${ACCESS_GRPC_KEY}
+      REPOSITORY_GRPC_KEY: ${REPOSITORY_GRPC_KEY}
+      PROJECT_GRPC_ADDRESS: project-service:9103
+      ACCESS_GRPC_ADDRESS: access-service:9104
+      REPOSITORY_GRPC_ADDRESS: repository-service:9105
+
+  search-service:
+    <<: *app
+    image: ${IMAGE_PREFIX}/search-service:${IMAGE_TAG}
+    depends_on:
+      kafka: {condition: service_healthy}
+      auth-service: {condition: service_healthy}
+      opensearch: {condition: service_healthy}
+    environment:
+      <<: *env
+      SERVER_PORT: "9009"
+      PROJECT_GRPC_KEY: ${PROJECT_GRPC_KEY}
+      PROJECT_GRPC_ADDRESS: project-service:9103
+      OPENSEARCH_URL: http://opensearch:9200
+
+  notification-service:
+    <<: *app
+    image: ${IMAGE_PREFIX}/notification-service:${IMAGE_TAG}
+    environment:
+      <<: *env
+      SERVER_PORT: "9010"
+      DB_URL: jdbc:postgresql://postgres:5432/mdh_notification
+      DB_USERNAME: notification
+      DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD}
+
+  frontend:
+    image: ${IMAGE_PREFIX}/frontend:${IMAGE_TAG}
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    depends_on:
+      frontend: {condition: service_healthy}
+      auth-service: {condition: service_healthy}
+    ports: ["127.0.0.1:${HTTP_PORT:-8080}:80"]
+    environment:
+      APP_HOST: ${APP_HOST:?Set APP_HOST}
+      AUTH_HOST: ${AUTH_HOST:?Set AUTH_HOST}
+      NGINX_ENVSUBST_FILTER: '^(APP_HOST|AUTH_HOST)$$'
+    volumes:
+      - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./nginx/proxy.conf:/etc/nginx/snippets/devhub-proxy.conf:ro
+    healthcheck:
+      test: [CMD-SHELL, "wget -q --spider http://127.0.0.1/nginx-health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api-gateway:
+    <<: *app
+    image: ${IMAGE_PREFIX}/api-gateway:${IMAGE_TAG}
+    scale: 1
+    depends_on:
+      redis: {condition: service_healthy}
+      auth-service: {condition: service_healthy}
+      nginx: {condition: service_healthy}
+    environment:
+      GATEWAY_PUBLIC_ORIGIN: ${GATEWAY_PUBLIC_ORIGIN}
+      GATEWAY_CLIENT_SECRET: ${GATEWAY_CLIENT_SECRET}
+      AUTH_ISSUER: ${AUTH_ISSUER}
+      SESSION_COOKIE_SECURE: "true"
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      AUTH_SERVICE_URL: http://auth-service:9000
+      PROFILE_SERVICE_URL: http://profile-service:9001
+      ORGANIZATION_SERVICE_URL: http://organization-service:9002
+      PROJECT_SERVICE_URL: http://project-service:9003
+      ACCESS_SERVICE_URL: http://access-service:9004
+      REPOSITORY_SERVICE_URL: http://repository-service:9005
+      IMPLEMENTATION_SERVICE_URL: http://implementation-service:9006
+      REVIEW_SERVICE_URL: http://review-service:9007
+      TRANSFER_SERVICE_URL: http://transfer-service:9008
+      SEARCH_SERVICE_URL: http://search-service:9009
+      NOTIFICATION_SERVICE_URL: http://notification-service:9010
+
+volumes:
+  postgres-data:
+  kafka-data:
+  redis-data:
+  gitea-data:
+  opensearch-data:
