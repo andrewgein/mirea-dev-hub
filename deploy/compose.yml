@@ -19,6 +19,10 @@ x-env: &env
   AUTH_JWK_SET_URI: http://auth-service:9000/oauth2/jwks
   KAFKA_BOOTSTRAP_SERVERS: kafka:9092
 
+  SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "5"
+  SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "1"
+  SPRING_DATASOURCE_HIKARI_IDLE_TIMEOUT: "60000"
+
 services:
   postgres:
     image: postgres:17-alpine
