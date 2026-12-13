@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
+
 import { ArrowUpRight, FolderKanban, Globe2, Plus, Search, UsersRound } from 'lucide-vue-next'
 import { useProjects } from '../../entities/project/project'
+
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
