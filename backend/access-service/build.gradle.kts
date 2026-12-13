@@ -27,6 +27,7 @@ allOpen {
 }
 
 dependencies {
+    implementation(project(":notifications"))
     implementation(project(":grpc-contracts"))
     implementation(project(":outbox"))
     implementation("io.grpc:grpc-netty-shaded:1.75.0")

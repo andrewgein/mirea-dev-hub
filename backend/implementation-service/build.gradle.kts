@@ -27,6 +27,7 @@ allOpen {
 }
 
 dependencies {
+    implementation(project(":notifications"))
     implementation(project(":kafka-contracts"))
     implementation(project(":grpc-contracts"))
     implementation(project(":outbox"))

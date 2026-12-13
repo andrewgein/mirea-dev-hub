@@ -232,6 +232,15 @@ class GiteaClient(
         )
     }
 
+    fun transferRepository(owner: String, repository: String, newOwner: String) {
+        giteaRestClient.post()
+            .uri("/repos/{owner}/{repo}/transfer", owner, repository)
+            .header(HttpHeaders.AUTHORIZATION, authorization)
+            .body(mapOf("new_owner" to newOwner))
+            .retrieve()
+            .toBodilessEntity()
+    }
+
     private fun getRepositoryData(owner: String, repository: String, path: String, page: Int): JsonNode {
 
         return requireNotNull(

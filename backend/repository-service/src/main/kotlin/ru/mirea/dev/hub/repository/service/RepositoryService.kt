@@ -20,14 +20,20 @@ class RepositoryService(
     private val accessClient: AccessClient,
     private val giteaClient: GiteaClient,
     private val projectClient: ProjectClient,
-    private val accountService: GiteaAccountService
+    private val accountService: GiteaAccountService,
+    private val projectLock: ProjectLock
 ) {
 
     @Transactional
     fun create(projectId: UUID, name: String): GitRepository {
+        projectLock.lock(projectId)
         accessClient.requirePermission(projectId, ProjectPermission.MANAGE_REPOSITORIES)
+        val project = projectClient.getProject(projectId)
+        if (projectClient.isLocked(projectId)) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Project is temporarily locked")
+        }
 
-        val ownerId = projectClient.getOwnerId(projectId)
+        val ownerId = UUID.fromString(project.ownerId)
         val owner = accountService.findReady(ownerId)
         val normalizedName = name.trim().lowercase(Locale.ROOT)
 

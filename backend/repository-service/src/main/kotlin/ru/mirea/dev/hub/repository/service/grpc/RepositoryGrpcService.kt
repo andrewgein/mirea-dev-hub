@@ -9,11 +9,15 @@ import org.springframework.web.server.ResponseStatusException
 import ru.mirea.dev.hub.grpc.repository.*
 import ru.mirea.dev.hub.model.RepositoryStatus
 import ru.mirea.dev.hub.service.ReviewRepositoryService
+import ru.mirea.dev.hub.service.RepositoryTransferService
+import ru.mirea.dev.hub.service.RepositorySyncService
 import java.util.UUID
 
 @Service
 class RepositoryGrpcService(
-    private val reviewRepositoryService: ReviewRepositoryService
+    private val reviewRepositoryService: ReviewRepositoryService,
+    private val repositoryTransferService: RepositoryTransferService,
+    private val repositorySyncService: RepositorySyncService
 ) : RepositoryRpcGrpc.RepositoryRpcImplBase() {
 
     override fun getRepository(request: GetRepositoryRequest, observer: StreamObserver<GetRepositoryResponse>) =
@@ -71,6 +75,38 @@ class RepositoryGrpcService(
             .setBaseRef(pullRequest.path("base").path("ref").asText())
             .build()
     }
+
+
+    override fun prepareTransfer(request: PrepareTransferRequest, observer: StreamObserver<PrepareTransferResponse>) =
+        execute(observer) {
+
+            repositoryTransferService.prepare(
+                projectId = UUID.fromString(request.projectId),
+                newOwnerId = UUID.fromString(request.newOwnerId),
+                operationId = UUID.fromString(request.operationId)
+            )
+
+            PrepareTransferResponse.getDefaultInstance()
+        }
+
+    override fun transferNextRepository(
+        request: TransferNextRepositoryRequest,
+        observer: StreamObserver<TransferProgressResponse>
+    ) =
+        execute(observer) {
+            val (total, completed) =
+                repositorySyncService.transferNext(
+                    projectId = UUID.fromString(request.projectId),
+                    operationId = UUID.fromString(request.operationId),
+                    newOwnerId = UUID.fromString(request.newOwnerId)
+                )
+
+            TransferProgressResponse.newBuilder()
+                .setTotal(total)
+                .setCompleted(completed)
+                .build()
+        }
+
 
     private fun <T> execute(observer: StreamObserver<T>, operation: () -> T) {
 

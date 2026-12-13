@@ -1,0 +1,70 @@
+{
+    "settings": {
+        "number_of_shards": 1,
+        "number_of_replicas": 0,
+        "refresh_interval": "1s"
+    },
+    "mappings": {
+        "dynamic": "strict",
+        "properties": {
+            "projectId": {
+                "type": "keyword"
+            },
+            "project": {
+                "properties": {
+                    "name": {
+                        "type": "text",
+                        "analyzer": "standard",
+                        "fields": {
+                            "ru": {
+                                "type": "text",
+                                "analyzer": "russian"
+                            }
+                        }
+                    },
+                    "description": {
+                        "type": "text",
+                        "analyzer": "standard",
+                        "fields": {
+                            "ru": {
+                                "type": "text",
+                                "analyzer": "russian"
+                            }
+                        }
+                    },
+                    "ownerId": {
+                        "type": "keyword"
+                    },
+                    "type": {
+                        "type": "keyword"
+                    },
+                    "status": {
+                        "type": "keyword"
+                    },
+                    "visibility": {
+                        "type": "keyword"
+                    },
+                    "createdAt": {
+                        "type": "date"
+                    },
+                    "updatedAt": {
+                        "type": "date"
+                    },
+                    "version": {
+                        "type": "long"
+                    }
+                }
+            },
+            "implementation": {
+                "properties": {
+                    "status": {
+                        "type": "keyword"
+                    },
+                    "version": {
+                        "type": "long"
+                    }
+                }
+            }
+        }
+    }
+}

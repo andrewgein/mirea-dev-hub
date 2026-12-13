@@ -1,5 +1,8 @@
 rootProject.name = "review-service"
 
+include(":notifications")
+project(":notifications").projectDir = file("../shared/notifications")
+
 include(":kafka-contracts")
 project(":kafka-contracts").projectDir = file("../shared/kafka-contracts")
 

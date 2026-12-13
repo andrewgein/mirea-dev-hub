@@ -2,6 +2,8 @@ package ru.mirea.dev.hub.service
 
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import org.springframework.transaction.annotation.Transactional
 import ru.mirea.dev.hub.client.AccessClient
 import ru.mirea.dev.hub.client.GiteaClient
@@ -21,7 +23,8 @@ class RepositorySyncService(
     private val accessClient: AccessClient,
     private val projectClient: ProjectClient,
     private val giteaClient: GiteaClient,
-    private val properties: GiteaProperties
+    private val properties: GiteaProperties,
+    private val projectLock: ProjectLock
 ) {
 
     private val logger = LoggerFactory.getLogger(RepositorySyncService::class.java)
@@ -30,8 +33,13 @@ class RepositorySyncService(
     fun synchronizeNext(): Boolean {
         val repo = repository.findNextForSynchronization() ?: return false
         try {
-            check(projectClient.getOwnerId(repo.projectId) == repo.ownerId) {
-                "Repository ownership transfer is required"
+            val currentOwnerId = projectClient.getOwnerId(repo.projectId)
+            if (repo.ownerId != currentOwnerId) {
+                if (projectClient.isLocked(repo.projectId)) {
+                    repo.nextSyncAt = Instant.now().plusSeconds(15)
+                    return true
+                }
+                error("Unexpected repository ownership mismatch")
             }
 
             ensureRepositoryExists(repo)
@@ -128,6 +136,80 @@ class RepositorySyncService(
                 writable = writable
             )
         }
+    }
+
+    @Transactional(rollbackFor = [Exception::class])
+    fun transferNext(projectId: UUID, operationId: UUID, newOwnerId: UUID): Pair<Long, Long> {
+        projectLock.lock(projectId)
+
+        if (projectClient.getActiveOperationId(projectId) != operationId) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Operation identity mismatch")
+        }
+
+        if (projectClient.getOwnerId(projectId) != newOwnerId) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Unexpected project owner")
+        }
+
+        val repo = repository.findNextForTransfer(projectId, newOwnerId)
+        if (repo != null) {
+            if (repo.ownerId != newOwnerId) {
+                transferRepository(repo, newOwnerId)
+            } else {
+                ensureRepositoryExists(repo)
+            }
+            synchronizePermissions(repo)
+
+            repo.status = RepositoryStatus.READY
+            repo.nextSyncAt = Instant.now().plusSeconds(60)
+            repository.flush()
+        }
+
+        val repos = repository.findAllByProjectIdOrderByNameAsc(projectId)
+        val completed = repos.count {
+            it.ownerId == newOwnerId && it.status == RepositoryStatus.READY
+        }
+
+        return repos.size.toLong() to completed.toLong()
+    }
+
+    private fun transferRepository(repo: GitRepository, newOwnerId: UUID) {
+        val target = accountRepository.findById(newOwnerId).orElseThrow()
+        val targetGiteaId = requireNotNull(target.giteaUserId)
+        val targetUsername = target.giteaUsername
+        check(!repository.existsByOwnerIdAndNameAndIdNot(newOwnerId, repo.name, repo.id)) {
+            "Repository name conflict"
+        }
+
+        val existing = giteaClient.findRepository(targetUsername, repo.name)
+        if (existing != null) {
+            check(existing.owner.id == targetGiteaId)
+            check(repo.giteaId?.let { it == existing.id }
+                ?: (existing.description == "Dev Hub repository: ${repo.id}")
+            ) {
+                "Repository name conflict"
+            }
+            check(existing.privateRepository)
+
+            repo.giteaId = existing.id
+        } else {
+            ensureRepositoryExists(repo)
+            giteaClient.transferRepository(
+                owner = repo.ownerUsername,
+                repository = repo.name,
+                newOwner = targetUsername
+            )
+        }
+
+        val transferred = requireNotNull(giteaClient.findRepository(targetUsername, repo.name))
+
+        check(transferred.id == repo.giteaId)
+        check(transferred.owner.id == targetGiteaId)
+        check(transferred.privateRepository)
+
+        repo.ownerId = newOwnerId
+        repo.ownerUsername = targetUsername
+
+        repo.cloneUrl = "${properties.publicUrl.trimEnd('/')}/" + "$targetUsername/${repo.name}.git"
     }
 
 }

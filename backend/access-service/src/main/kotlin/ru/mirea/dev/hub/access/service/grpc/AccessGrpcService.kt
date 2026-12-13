@@ -75,6 +75,33 @@ class AccessGrpcService(
         }
     }
 
+    override fun clearTransferMembers(
+        request: ClearTransferMembersRequest,
+        observer: StreamObserver<ClearTransferMembersResponse>
+    ) =
+        execute(observer) {
+
+            accessService.clearTransferMembers(
+                transferId = UUID.fromString(request.transferId),
+                projectId = UUID.fromString(request.projectId),
+                previousOwnerId = UUID.fromString(request.previousOwnerId),
+                newOwnerId = UUID.fromString(request.newOwnerId)
+            )
+
+            ClearTransferMembersResponse.getDefaultInstance()
+        }
+
+    override fun getProjectParticipants(
+        request: GetProjectParticipantsRequest,
+        observer: StreamObserver<GetProjectParticipantsResponse>
+    ) =
+        execute(observer) {
+            val participants = accessService.findProjectParticipants(UUID.fromString(request.projectId))
+            GetProjectParticipantsResponse.newBuilder()
+                .addAllUserIds(participants.map(UUID::toString))
+                .build()
+        }
+
     private fun getActor(): AccessActor {
         val authorization = GrpcServerConfig.AUTHORIZATION.get()
         if (authorization == null || !authorization.startsWith("Bearer ")) {

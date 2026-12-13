@@ -39,10 +39,22 @@ class AccessClient(
         return response.projectIdsList.map { UUID.fromString(it) }
     }
 
+    fun findMemberProjectIds(token: String): Set<UUID> {
+        val response = InternalGrpcClient.execute {
+            InternalGrpcClient.withBearer(stub, token)
+                .withDeadlineAfter(1500, TimeUnit.MILLISECONDS)
+                .listMemberProjects(ListMemberProjectsRequest.getDefaultInstance())
+        }
+
+        return response.projectIdsList.map(UUID::fromString).toSet()
+    }
+
     private fun authenticatedStub(): AccessRpcGrpc.AccessRpcBlockingStub {
         val authentication = SecurityContextHolder.getContext().authentication
-        val jwt = authentication?.principal as? Jwt ?:
-            throw ResponseStatusException( HttpStatus.UNAUTHORIZED, "User authentication required")
+        val jwt = authentication?.principal as? Jwt ?: throw ResponseStatusException(
+            HttpStatus.UNAUTHORIZED,
+            "User authentication required"
+        )
 
         return InternalGrpcClient.withBearer(stub, jwt.tokenValue)
     }

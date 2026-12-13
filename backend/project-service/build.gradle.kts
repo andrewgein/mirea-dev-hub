@@ -27,6 +27,7 @@ allOpen {
 }
 
 dependencies {
+    implementation(project(":kafka-contracts"))
     implementation(project(":outbox"))
     implementation(project(":grpc-contracts"))
     implementation("io.grpc:grpc-netty-shaded:1.68.1")
