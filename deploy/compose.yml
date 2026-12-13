@@ -135,7 +135,7 @@ services:
 
   auth-service:
     <<: *app
-    image: ${IMAGE_PREFIX:?Set IMAGE_PREFIX}/auth-service:${IMAGE_TAG:?Set IMAGE_TAG}
+    image: ${IMAGE_PREFIX:?Set IMAGE_PREFIX}/auth-service:${AUTH_SERVICE_IMAGE_TAG:-${IMAGE_TAG:?Set IMAGE_TAG}}
     depends_on:
       postgres: {condition: service_healthy}
       kafka: {condition: service_healthy}
@@ -156,7 +156,7 @@ services:
 
   profile-service:
     <<: *app
-    image: ${IMAGE_PREFIX}/profile-service:${IMAGE_TAG}
+    image: ${IMAGE_PREFIX}/profile-service:${PROFILE_SERVICE_IMAGE_TAG:-${IMAGE_TAG}}
     environment:
       <<: *env
       SERVER_PORT: "9001"
@@ -168,7 +168,7 @@ services:
 
   organization-service:
     <<: *app
-    image: ${IMAGE_PREFIX}/organization-service:${IMAGE_TAG}
+    image: ${IMAGE_PREFIX}/organization-service:${ORGANIZATION_SERVICE_IMAGE_TAG:-${IMAGE_TAG}}
     environment:
       <<: *env
       SERVER_PORT: "9002"
@@ -178,7 +178,7 @@ services:
 
   project-service:
     <<: *app
-    image: ${IMAGE_PREFIX}/project-service:${IMAGE_TAG}
+    image: ${IMAGE_PREFIX}/project-service:${PROJECT_SERVICE_IMAGE_TAG:-${IMAGE_TAG}}
     environment:
       <<: *env
       SERVER_PORT: "9003"
@@ -192,7 +192,7 @@ services:
 
   access-service:
     <<: *app
-    image: ${IMAGE_PREFIX}/access-service:${IMAGE_TAG}
+    image: ${IMAGE_PREFIX}/access-service:${ACCESS_SERVICE_IMAGE_TAG:-${IMAGE_TAG}}
     environment:
       <<: *env
       SERVER_PORT: "9004"
@@ -208,7 +208,7 @@ services:
 
   repository-service:
     <<: *app
-    image: ${IMAGE_PREFIX}/repository-service:${IMAGE_TAG}
+    image: ${IMAGE_PREFIX}/repository-service:${REPOSITORY_SERVICE_IMAGE_TAG:-${IMAGE_TAG}}
     depends_on:
       postgres: {condition: service_healthy}
       kafka: {condition: service_healthy}
@@ -234,7 +234,7 @@ services:
 
   implementation-service:
     <<: *app
-    image: ${IMAGE_PREFIX}/implementation-service:${IMAGE_TAG}
+    image: ${IMAGE_PREFIX}/implementation-service:${IMPLEMENTATION_SERVICE_IMAGE_TAG:-${IMAGE_TAG}}
     environment:
       <<: *env
       SERVER_PORT: "9006"
@@ -250,7 +250,7 @@ services:
 
   review-service:
     <<: *app
-    image: ${IMAGE_PREFIX}/review-service:${IMAGE_TAG}
+    image: ${IMAGE_PREFIX}/review-service:${REVIEW_SERVICE_IMAGE_TAG:-${IMAGE_TAG}}
     environment:
       <<: *env
       SERVER_PORT: "9007"
@@ -268,7 +268,7 @@ services:
 
   transfer-service:
     <<: *app
-    image: ${IMAGE_PREFIX}/transfer-service:${IMAGE_TAG}
+    image: ${IMAGE_PREFIX}/transfer-service:${TRANSFER_SERVICE_IMAGE_TAG:-${IMAGE_TAG}}
     environment:
       <<: *env
       SERVER_PORT: "9008"
@@ -284,7 +284,7 @@ services:
 
   search-service:
     <<: *app
-    image: ${IMAGE_PREFIX}/search-service:${IMAGE_TAG}
+    image: ${IMAGE_PREFIX}/search-service:${SEARCH_SERVICE_IMAGE_TAG:-${IMAGE_TAG}}
     depends_on:
       kafka: {condition: service_healthy}
       auth-service: {condition: service_healthy}
@@ -298,7 +298,7 @@ services:
 
   notification-service:
     <<: *app
-    image: ${IMAGE_PREFIX}/notification-service:${IMAGE_TAG}
+    image: ${IMAGE_PREFIX}/notification-service:${NOTIFICATION_SERVICE_IMAGE_TAG:-${IMAGE_TAG}}
     environment:
       <<: *env
       SERVER_PORT: "9010"
@@ -307,7 +307,7 @@ services:
       DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD}
 
   frontend:
-    image: ${IMAGE_PREFIX}/frontend:${IMAGE_TAG}
+    image: ${IMAGE_PREFIX}/frontend:${FRONTEND_IMAGE_TAG:-${IMAGE_TAG}}
     restart: unless-stopped
 
   nginx:
@@ -316,7 +316,7 @@ services:
     depends_on:
       frontend: {condition: service_healthy}
       auth-service: {condition: service_healthy}
-    ports: ["127.0.0.1:${HTTP_PORT:-80}:80"]
+    ports: ["80:80"]
     environment:
       APP_HOST: ${APP_HOST:?Set APP_HOST}
       AUTH_HOST: ${AUTH_HOST:?Set AUTH_HOST}
@@ -332,7 +332,7 @@ services:
 
   api-gateway:
     <<: *app
-    image: ${IMAGE_PREFIX}/api-gateway:${IMAGE_TAG}
+    image: ${IMAGE_PREFIX}/api-gateway:${API_GATEWAY_IMAGE_TAG:-${IMAGE_TAG}}
     scale: 1
     depends_on:
       redis: {condition: service_healthy}

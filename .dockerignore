@@ -5,6 +5,8 @@
 **/.secrets
 **/secrets
 **/*.p12
+**/*.pfx
+**/*.jks
 **/*.pem
 **/*.key
 **/.gradle

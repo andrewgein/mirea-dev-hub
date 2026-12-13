@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      force_rebuild:
+        description: Rebuild all images, including Docker base-image updates
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -17,6 +22,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Test image planning
+        run: python3 -m unittest discover -s deploy -p 'test_*.py' -v
       - name: Validate Compose and deployment safety checks
         run: python3 deploy/check.py
       - name: Validate production nginx template
@@ -28,9 +35,59 @@ jobs:
             -v "$PWD/deploy/nginx/proxy.conf:/etc/nginx/snippets/devhub-proxy.conf:ro" \
             nginx:stable-alpine nginx -t
 
+  plan:
+    name: Select changed or missing images
+    needs: configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      prefix: ${{ steps.plan.outputs.prefix }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      has_images: ${{ steps.plan.outputs.has_images }}
+      image_env_b64: ${{ steps.plan.outputs.image_env_b64 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Plan build matrix and deployment image manifest
+        id: plan
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha }}
+          FORCE_REBUILD: ${{ inputs.force_rebuild }}
+        run: |
+          set -eu
+          IMAGE_PREFIX="ghcr.io/${GITHUB_REPOSITORY,,}"
+          export IMAGE_PREFIX
+          echo "prefix=$IMAGE_PREFIX" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            python3 deploy/images.py --base "$BASE_REF" --manifest-output deploy/image-tags.env
+          elif [ "$FORCE_REBUILD" = true ]; then
+            python3 deploy/images.py --force --manifest-output deploy/image-tags.env
+          else
+            python3 deploy/images.py --check-registry --manifest-output deploy/image-tags.env
+          fi
+
+      - name: Save per-service image versions
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: image-tags-${{ github.sha }}
+          path: deploy/image-tags.env
+          if-no-files-found: error
+
   images:
     name: Build and test ${{ matrix.service }}
-    needs: configuration
+    needs: [configuration, plan]
+    if: needs.plan.outputs.has_images == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -39,29 +96,11 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 4
-      matrix:
-        service:
-          - auth-service
-          - profile-service
-          - organization-service
-          - project-service
-          - access-service
-          - repository-service
-          - implementation-service
-          - review-service
-          - transfer-service
-          - search-service
-          - notification-service
-          - api-gateway
-          - frontend
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Image name
-        id: image
-        shell: bash
-        run: echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         if: github.event_name != 'pull_request'
@@ -77,7 +116,7 @@ jobs:
           platforms: linux/amd64
           build-args: SERVICE=${{ matrix.service }}
           push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.image.outputs.prefix }}/${{ matrix.service }}:${{ github.sha }}
+          tags: ${{ needs.plan.outputs.prefix }}/${{ matrix.service }}:${{ matrix.tag }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -86,8 +125,11 @@ jobs:
 
   deploy:
     name: Deploy production on Alpine host
-    needs: images
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [configuration, plan, images]
+    if: >-
+      always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+      needs.configuration.result == 'success' && needs.plan.result == 'success' &&
+      (needs.images.result == 'success' || needs.images.result == 'skipped')
     runs-on: [self-hosted, linux, x64]
     environment: production
     timeout-minutes: 30
@@ -104,10 +146,12 @@ jobs:
         env:
           DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_ENV_B64: ${{ needs.plan.outputs.image_env_b64 }}
         run: |
           set -eu
           umask 077
           : "${DEPLOY_DIR:?Set repository variable DEPLOY_DIR}"
+          : "${IMAGE_ENV_B64:?Missing deployment image manifest}"
           case "$DEPLOY_DIR" in /*) ;; *) echo 'DEPLOY_DIR must be absolute' >&2; exit 1;; esac
           [ "$DEPLOY_DIR" != / ] || exit 1
           export GIT_CONFIG_COUNT=1
@@ -128,6 +172,8 @@ jobs:
           git -C "$release" fetch --quiet --depth=1 origin "$GITHUB_SHA"
           git -C "$release" checkout --quiet --detach FETCH_HEAD
           unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+          printf '%s' "$IMAGE_ENV_B64" | base64 -d > "$release/image-tags.env"
+          export IMAGE_MANIFEST="$release/image-tags.env"
           DOCKER_CONFIG=$(mktemp -d)
           export DOCKER_CONFIG
           trap 'rm -rf "$DOCKER_CONFIG"' EXIT

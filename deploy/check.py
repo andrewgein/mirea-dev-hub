@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate deployment configuration without Docker daemon access or real secrets."""
 import json
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -9,6 +10,9 @@ import tempfile
 
 root = Path(__file__).resolve().parent.parent
 env = os.environ.copy()
+for key in list(env):
+    if key.endswith("_IMAGE_TAG"):
+        del env[key]
 for line in (root / "deploy/.env.example").read_text().splitlines():
     if line and not line.startswith("#") and "=" in line:
         name, value = line.split("=", 1)
@@ -24,9 +28,23 @@ backend = sorted(p.name for p in (root / "backend").iterdir()
 for name in backend + ["frontend"]:
     assert services[name]["image"] == f"{env['IMAGE_PREFIX']}/{name}:{env['IMAGE_TAG']}", name
     assert (root / ("frontend/package.json" if name == "frontend" else f"backend/{name}/build.gradle.kts")).is_file()
+with tempfile.TemporaryDirectory(prefix="devhub-image-tags-check-") as temporary:
+    manifest = Path(temporary) / "image-tags.env"
+    tags = {name: hashlib.sha256(name.encode()).hexdigest() for name in backend + ["frontend"]}
+    manifest.write_text("".join(f"{name.upper().replace('-', '_')}_IMAGE_TAG={tag}\n" for name, tag in tags.items()))
+    mixed = json.loads(subprocess.check_output([
+        "docker", "compose", "--env-file", "/dev/null", "--env-file", str(manifest),
+        "-f", str(root / "deploy/compose.yml"), "config", "--format", "json"
+    ], env=env, text=True))
+    for name, tag in tags.items():
+        assert mixed["services"][name]["image"] == f"{env['IMAGE_PREFIX']}/{name}:{tag}", name
 for name, service in services.items():
     for port in service.get("ports", []):
-        assert port["host_ip"] == "127.0.0.1", f"Public backend port: {name}"
+        if name == "nginx":
+            assert port["target"] == 80 and str(port["published"]) == "80", "nginx must publish 80:80"
+            assert port.get("host_ip", "0.0.0.0") in ("", "0.0.0.0", "::"), "nginx must be publicly bound"
+        else:
+            assert port["host_ip"] == "127.0.0.1", f"Public backend port: {name}"
 assert services["api-gateway"]["scale"] == 1
 assert any(mount.get("target") == "/run/secrets/signing.p12" and mount.get("read_only")
            for mount in services["auth-service"]["volumes"])
@@ -81,4 +99,4 @@ if shutil.which("nginx"):
         subprocess.run(["nginx", "-t", "-p", str(folder) + "/", "-c", str(path)], check=True)
 else:
     print("nginx binary unavailable; rendered syntax check skipped")
-print(f"Validated {len(backend) + 1} application images, private ports, database credentials, mounts, and deployment scripts")
+print(f"Validated {len(backend) + 1} application images, public nginx/private backend ports, database credentials, mounts, and deployment scripts")

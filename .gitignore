@@ -2,4 +2,6 @@
 /deploy/secrets/
 /deploy/releases/
 /deploy/current-image-tag
+/deploy/image-tags.env
+__pycache__/
 .DS_Store
