@@ -114,7 +114,9 @@ jobs:
           export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
           export GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
           remote="https://github.com/$GITHUB_REPOSITORY.git"
-          head=$(git ls-remote "$remote" refs/heads/main | cut -f1)
+          remote_head=$(git ls-remote "$remote" refs/heads/main)
+          head=$(printf '%s\n' "$remote_head" | cut -f1)
+          test -n "$head"
           if [ "$head" != "$GITHUB_SHA" ]; then
             echo 'A newer main commit exists; skipping stale deployment.'
             exit 0
@@ -126,9 +128,11 @@ jobs:
           git -C "$release" fetch --quiet --depth=1 origin "$GITHUB_SHA"
           git -C "$release" checkout --quiet --detach FETCH_HEAD
           unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
-          export DOCKER_CONFIG=$(mktemp -d)
+          DOCKER_CONFIG=$(mktemp -d)
+          export DOCKER_CONFIG
           trap 'rm -rf "$DOCKER_CONFIG"' EXIT
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          export IMAGE_PREFIX=$(printf 'ghcr.io/%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
+          IMAGE_PREFIX=$(printf 'ghcr.io/%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
+          export IMAGE_PREFIX
           export IMAGE_TAG="$GITHUB_SHA"
           sh "$release/deploy/deploy.sh"

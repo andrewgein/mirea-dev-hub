@@ -28,6 +28,8 @@ for name, service in services.items():
     for port in service.get("ports", []):
         assert port["host_ip"] == "127.0.0.1", f"Public backend port: {name}"
 assert services["api-gateway"]["scale"] == 1
+assert any(mount.get("target") == "/run/secrets/signing.p12" and mount.get("read_only")
+           for mount in services["auth-service"]["volumes"])
 assert services["api-gateway"]["depends_on"]["nginx"]["condition"] == "service_healthy"
 assert "api-gateway" not in services["nginx"].get("depends_on", {})
 postgres_env = services["postgres"]["environment"]
@@ -51,6 +53,16 @@ assert "clean build" in (root / "backend/Dockerfile").read_text()
 assert "npm run build" in (root / "frontend/Dockerfile").read_text()
 subprocess.run(["sh", "-n", str(root / "deploy/deploy.sh")], check=True)
 subprocess.run(["sh", "-n", str(root / "deploy/postgres/init.sh")], check=True)
+missing_secret = env.copy()
+missing_secret["AUTH_DB_PASSWORD"] = ""
+assert subprocess.run([
+    "docker", "compose", "--env-file", "/dev/null", "-f", str(root / "deploy/compose.yml"), "config", "--quiet"
+], env=missing_secret, capture_output=True).returncode != 0, "Empty database secret must fail closed"
+with tempfile.TemporaryDirectory(prefix="devhub-deploy-check-") as temporary:
+    invalid = env.copy()
+    invalid.update(DEPLOY_DIR=temporary, IMAGE_TAG="../../invalid")
+    assert subprocess.run(["sh", str(root / "deploy/deploy.sh")], env=invalid, capture_output=True).returncode != 0
+    assert not list(Path(temporary).iterdir()), "Invalid deployment input must not write files"
 
 if shutil.which("nginx"):
     with tempfile.TemporaryDirectory(prefix="devhub-nginx-check-") as temporary:
