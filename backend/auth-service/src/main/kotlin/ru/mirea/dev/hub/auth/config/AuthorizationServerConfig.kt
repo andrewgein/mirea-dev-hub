@@ -43,6 +43,7 @@ class AuthorizationServerConfig(
                 AuthorizationGrantType.REFRESH_TOKEN
             )
             .redirectUri(properties.gatewayRedirectUri)
+            .postLogoutRedirectUri(properties.gatewayLogoutRedirectUri)
             .scope(OidcScopes.OPENID)
             .scope(OidcScopes.PROFILE)
             .scope(OidcScopes.EMAIL)

@@ -1,5 +1,6 @@
 server:
   port: 9000
+  forward-headers-strategy: framework
   servlet:
     session:
       cookie:
@@ -55,7 +56,8 @@ auth:
   signing-key-store-password: ${AUTH_KEY_STORE_PASSWORD}
 
   gateway-client-secret: ${GATEWAY_CLIENT_SECRET}
-  gateway-redirect-uri: ${GATEWAY_REDIRECT_URI:http://127.0.0.1:8080/login/oauth2/code/forge}
+  gateway-redirect-uri: ${GATEWAY_REDIRECT_URI:${GATEWAY_PUBLIC_ORIGIN:http://localhost:8080}/login/oauth2/code/devhub}
+  gateway-logout-redirect-uri: ${GATEWAY_LOGOUT_REDIRECT_URI:${GATEWAY_PUBLIC_ORIGIN:http://localhost:8080}/}
 
   gitea-client-secret: ${GITEA_CLIENT_SECRET}
   gitea-redirect-uri: ${GITEA_REDIRECT_URI:http://localhost:3000/user/oauth2/forge/callback}
