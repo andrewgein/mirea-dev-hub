@@ -1,0 +1,150 @@
+server:
+  port: 8080
+
+  reactive:
+    session:
+      timeout: 30m
+
+      cookie:
+        name: DEVHUB_SESSION
+        http-only: true
+        secure: ${SESSION_COOKIE_SECURE:false}
+        same-site: lax
+        path: /
+
+spring:
+  application:
+    name: api-gateway
+
+  main:
+    web-application-type: reactive
+
+  webflux:
+    problemdetails:
+      enabled: true
+
+  session:
+    timeout: 30m
+
+    redis:
+      namespace: devhub:gateway:sessions
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
+      timeout: 3s
+
+  security:
+    oauth2:
+      client:
+
+        registration:
+          devhub:
+
+            provider: devhub
+
+            client-id: ${GATEWAY_CLIENT_ID:forge-gateway}
+            client-secret: ${GATEWAY_CLIENT_SECRET}
+
+            client-authentication-method: client_secret_basic
+
+            authorization-grant-type: authorization_code
+
+            redirect-uri: "${GATEWAY_PUBLIC_ORIGIN:http://localhost:8080}/login/oauth2/code/devhub"
+
+            scope:
+              - openid
+              - profile
+              - email
+              - forge
+
+        provider:
+          devhub:
+            issuer-uri: ${AUTH_ISSUER:http://localhost:9000}
+
+  cloud:
+    gateway:
+      server:
+        webflux:
+
+          httpclient:
+            connect-timeout: 3000
+            response-timeout: 45s
+
+          routes:
+
+            - id: auth-register
+              uri: ${AUTH_SERVICE_URL:http://localhost:9000}
+              predicates:
+                - Path=/api/auth/register
+                - Method=POST
+
+            - id: auth-service
+              uri: ${AUTH_SERVICE_URL:http://localhost:9000}
+              predicates:
+                - Path=/api/auth/me,/api/auth/admin/**
+
+            - id: profile-service
+              uri: ${PROFILE_SERVICE_URL:http://localhost:9001}
+              predicates:
+                - Path=/api/profiles/**
+
+            - id: organization-service
+              uri: ${ORGANIZATION_SERVICE_URL:http://localhost:9002}
+              predicates:
+                - Path=/api/organization/**
+
+            - id: project-service
+              uri: ${PROJECT_SERVICE_URL:http://localhost:9003}
+              predicates:
+                - Path=/api/projects/**
+
+            - id: access-service
+              uri: ${ACCESS_SERVICE_URL:http://localhost:9004}
+              predicates:
+                - Path=/api/access/**
+
+            - id: repository-service
+              uri: ${REPOSITORY_SERVICE_URL:http://localhost:9005}
+              predicates:
+                - Path=/api/repositories/**
+
+            - id: implementation-service
+              uri: ${IMPLEMENTATION_SERVICE_URL:http://localhost:9006}
+              predicates:
+                - Path=/api/implementation/**
+
+            - id: review-service
+              uri: ${REVIEW_SERVICE_URL:http://localhost:9007}
+              predicates:
+                - Path=/api/review/**
+
+            - id: transfer-service
+              uri: ${TRANSFER_SERVICE_URL:http://localhost:9008}
+              predicates:
+                - Path=/api/transfers/**
+
+            - id: search-service
+              uri: ${SEARCH_SERVICE_URL:http://localhost:9009}
+              predicates:
+                - Path=/api/search/**
+
+            - id: notification-service
+              uri: ${NOTIFICATION_SERVICE_URL:http://localhost:9010}
+              predicates:
+                - Path=/api/notifications,/api/notifications/**
+
+gateway:
+  public-origin: ${GATEWAY_PUBLIC_ORIGIN:http://localhost:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+  endpoint:
+    health:
+      show-details: never

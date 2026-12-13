@@ -1,0 +1,16 @@
+.git
+**/.DS_Store
+**/.env
+**/.env.*
+**/.secrets
+**/secrets
+**/*.p12
+**/*.pem
+**/*.key
+**/.gradle
+**/build
+**/node_modules
+**/dist
+**/.idea
+**/.vscode
+deploy

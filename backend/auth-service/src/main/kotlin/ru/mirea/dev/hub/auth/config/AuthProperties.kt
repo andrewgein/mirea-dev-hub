@@ -14,6 +14,7 @@ data class AuthProperties(
 
     val gatewayClientSecret: String,
     val gatewayRedirectUri: String,
+    val gatewayLogoutRedirectUri: String,
 
     val giteaClientSecret: String,
     val giteaRedirectUri: String
