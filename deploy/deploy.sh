@@ -17,7 +17,7 @@ cp "$source_dir/compose.yml" "$DEPLOY_DIR/compose.yml"
 cp "$source_dir/nginx/default.conf.template" "$DEPLOY_DIR/nginx/default.conf.template"
 cp "$source_dir/nginx/proxy.conf" "$DEPLOY_DIR/nginx/proxy.conf"
 cp "$source_dir/postgres/init.sh" "$DEPLOY_DIR/postgres/init.sh"
-chmod 644 "$DEPLOY_DIR/nginx/"* "$DEPLOY_DIR/postgres/init.sh"
+chmod 644 "$DEPLOY_DIR/nginx/default.conf.template" "$DEPLOY_DIR/nginx/proxy.conf" "$DEPLOY_DIR/postgres/init.sh"
 export IMAGE_PREFIX IMAGE_TAG
 compose() {
     docker compose --project-name mirea-dev-hub --project-directory "$DEPLOY_DIR" \

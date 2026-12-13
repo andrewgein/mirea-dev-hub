@@ -73,6 +73,9 @@ if shutil.which("nginx"):
         for name in ["APP_HOST", "AUTH_HOST"]:
             template = template.replace("${" + name + "}", env[name])
         template = template.replace("/etc/nginx/snippets/devhub-proxy.conf", str(proxy))
+        # Native CI checks run without root; production still listens on container port 80.
+        template = template.replace("listen 80;", "listen 127.0.0.1:18080;")
+        assert "listen 80;" not in template
         path = folder / "nginx.conf"
         path.write_text(f"error_log stderr;\npid {folder}/nginx.pid;\nevents {{}}\nhttp {{ access_log off;\n" + template + "\n}\n")
         subprocess.run(["nginx", "-t", "-p", str(folder) + "/", "-c", str(path)], check=True)
