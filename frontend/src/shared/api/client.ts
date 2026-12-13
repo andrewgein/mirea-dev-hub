@@ -17,19 +17,34 @@ export interface ProblemDetail {
   instance?: string
 }
 
-function readCsrfToken(): string | null {
-  const match = document.cookie
-    .split('; ')
-    .find((cookie) => cookie.startsWith('XSRF-TOKEN=') || cookie.startsWith('CSRF-TOKEN='))
-  return match ? decodeURIComponent(match.split('=')[1]) : null
+interface CsrfResponse {
+  token: string
+  headerName: string
+  parameterName: string
+}
+
+async function getCsrfToken(): Promise<CsrfResponse> {
+  const response = await fetch('/api/csrf', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+  })
+
+  if (!response.ok) {
+    throw new ApiError(
+      'Failed to obtain CSRF token',
+      response.status
+    )
+  }
+
+  return response.json()
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const method = (init.method ?? 'GET').toUpperCase()
   const headers = new Headers(init.headers)
-  if (method !== 'GET' && method !== 'HEAD') {
-    const csrf = readCsrfToken()
-    if (csrf) headers.set('X-XSRF-TOKEN', csrf)
+  if (!['GET', 'HEAD', 'OPTIONS', 'TRACE'].includes(method)) {
+    const csrf = await getCsrfToken()
+    headers.set(csrf.headerName, csrf.token)
   }
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
 
