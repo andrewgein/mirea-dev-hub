@@ -18,7 +18,8 @@ import java.util.UUID
 class ProjectService(
     private val projectRepository: ProjectRepository,
     private val eventPublisher: EventPublisher,
-    private val accessClient: AccessClient
+    private val accessClient: AccessClient,
+    private val lockService: ProjectLockService
 ) {
 
 
@@ -91,19 +92,22 @@ class ProjectService(
         visibility: ProjectVisibility
     ): Project {
 
-        val project = getProject(id)
+        val project = projectRepository.findByIdForUpdate(id)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found")
         val permissions = accessClient.getPermissions(id)
         requirePermission(permissions, ProjectPermission.EDIT_PROJECT)
         if (project.visibility != visibility) {
             requirePermission(permissions, ProjectPermission.CHANGE_VISIBILITY)
         }
 
+        lockService.requireUnlocked(id)
+
         if (project.status != status &&
             (status == ProjectStatus.ARCHIVED || project.status == ProjectStatus.ARCHIVED)
         ) {
-
             requirePermission(permissions, ProjectPermission.ARCHIVE_PROJECT)
         }
+
         val previousStatus = project.status
         val normalizedName = name.trim()
         val normalizedDescription = description.trim()
@@ -143,10 +147,12 @@ class ProjectService(
     @Transactional
     fun archive(id: UUID, actor: ProjectActor): Project {
 
-        val project = getProject(id)
+        val project = projectRepository.findByIdForUpdate(id)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found")
 
         requirePermission(accessClient.getPermissions(id), ProjectPermission.ARCHIVE_PROJECT)
 
+        lockService.requireUnlocked(id)
 
         if (project.status == ProjectStatus.ARCHIVED) {
             return project

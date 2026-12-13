@@ -14,6 +14,9 @@ service AccessRpc {
 
     rpc GetRepositoryAccess(GetRepositoryAccessRequest)
       returns (GetRepositoryAccessResponse);
+
+    rpc ClearTransferMembers(ClearTransferMembersRequest)
+      returns (ClearTransferMembersResponse);
 }
 
 enum Permission {
@@ -65,3 +68,12 @@ message RepositoryGrant {
 message GetRepositoryAccessResponse {
     repeated RepositoryGrant grants = 1;
 }
+
+message ClearTransferMembersRequest {
+    string transfer_id = 1;
+    string project_id = 2;
+    string previous_owner_id = 3;
+    string new_owner_id = 4;
+}
+
+message ClearTransferMembersResponse {}

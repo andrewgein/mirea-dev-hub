@@ -15,10 +15,10 @@ class GitRepository(
     val projectId: UUID,
 
     @Column(nullable = false)
-    val ownerId: UUID,
+    var ownerId: UUID,
 
-    @Column(nullable = false, updatable = false)
-    val ownerUsername: String,
+    @Column(nullable = false)
+    var ownerUsername: String,
 
     @Column(nullable = false, updatable = false)
     val name: String,
@@ -38,5 +38,4 @@ class GitRepository(
 
     @Column(nullable = false, updatable = false)
     val createdAt: Instant = Instant.now()
-
 )

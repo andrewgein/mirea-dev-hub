@@ -6,7 +6,20 @@ option java_package = "ru.mirea.dev.hub.grpc.project";
 option java_multiple_files = true;
 
 service ProjectRpc {
+
     rpc GetProject(GetProjectRequest)
+        returns (GetProjectResponse);
+
+    rpc GetProjectLock(GetProjectLockRequest)
+        returns (GetProjectLockResponse);
+
+    rpc LockProject(ProjectLockRequest)
+        returns (ProjectOperationResponse);
+
+    rpc UnlockProject(ProjectLockRequest)
+        returns (ProjectOperationResponse);
+
+    rpc ChangeOwner(ChangeOwnerRequest)
         returns (GetProjectResponse);
 }
 
@@ -19,4 +32,26 @@ message GetProjectResponse {
     string owner_id = 2;
     string visibility = 3;
     string status = 4;
+}
+
+message GetProjectLockRequest {
+    string project_id = 1;
+}
+
+message GetProjectLockResponse {
+    string operation_id = 1;
+}
+
+message ProjectLockRequest {
+    string project_id = 1;
+    string operation_id = 2;
+}
+
+message ProjectOperationResponse {}
+
+message ChangeOwnerRequest {
+    string project_id = 1;
+    string operation_id = 2;
+    string expected_owner_id = 3;
+    string new_owner_id = 4;
 }

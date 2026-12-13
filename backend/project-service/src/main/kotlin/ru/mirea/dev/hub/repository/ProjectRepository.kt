@@ -5,6 +5,8 @@ import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
+import jakarta.persistence.LockModeType
+import org.springframework.data.jpa.repository.Lock
 import ru.mirea.dev.hub.model.Project
 import ru.mirea.dev.hub.model.ProjectStatus
 import ru.mirea.dev.hub.model.ProjectType
@@ -15,7 +17,8 @@ interface ProjectRepository : JpaRepository<Project, UUID> {
 
     fun findAllByOwnerId(ownerId: UUID, pageable: Pageable): Page<Project>
 
-    @Query("""
+    @Query(
+        """
         SELECT p FROM Project p
         WHERE (
             :admin = true
@@ -28,7 +31,8 @@ interface ProjectRepository : JpaRepository<Project, UUID> {
         )
         AND (:type IS NULL OR p.type = :type)
         AND (:status IS NULL OR p.status = :status)
-    """)
+    """
+    )
     fun findAllVisible(
         @Param("userId") userId: UUID,
         @Param("admin") admin: Boolean,
@@ -36,6 +40,11 @@ interface ProjectRepository : JpaRepository<Project, UUID> {
         @Param("visibility") visibility: ProjectVisibility,
         @Param("type") type: ProjectType?,
         @Param("status") status: ProjectStatus?,
+        @Param("memberProjectIds") memberProjectIds: Collection<UUID>,
         pageable: Pageable
     ): Page<Project>
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query(""" SELECT p FROM Project p WHERE p.id = :id """)
+    fun findByIdForUpdate(@Param("id") id: UUID): Project?
 }

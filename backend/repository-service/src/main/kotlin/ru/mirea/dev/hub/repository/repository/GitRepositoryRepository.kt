@@ -13,6 +13,7 @@ interface GitRepositoryRepository : JpaRepository<GitRepository, UUID> {
     fun findAllByProjectIdOrderByNameAsc(projectId: UUID): List<GitRepository>
     fun findByGiteaId(giteaId: Long): GitRepository?
     fun existsByOwnerIdAndName(ownerId: UUID, name: String): Boolean
+    fun existsByOwnerIdAndNameAndIdNot(ownerId: UUID, name: String, id: UUID): Boolean
 
     @Query(
         value = """
@@ -45,4 +46,20 @@ interface GitRepositoryRepository : JpaRepository<GitRepository, UUID> {
         """
     )
     fun findByIdForUpdate(@Param("id") id: UUID): GitRepository?
+
+    @Query(
+        value = """
+        SELECT *
+        FROM git_repositories
+        WHERE project_id = :projectId
+          AND (
+              owner_id <> :newOwnerId
+              OR status <> 'READY'
+          )
+        ORDER BY id
+        LIMIT 1
+        FOR UPDATE
+    """, nativeQuery = true
+    )
+    fun findNextForTransfer(@Param("projectId") projectId: UUID, @Param("newOwnerId") newOwnerId: UUID): GitRepository?
 }

@@ -56,7 +56,11 @@ class ImplementationService(
 
         requireTransitionAccess(target, permissions, actor)
 
+        if (projectClient.isLocked(projectId)) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Project is temporarily locked")
+        }
         val project = projectClient.getProject(projectId)
+
 
         if (!project.availableForImplementation) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "Project is not available for implementation")
@@ -75,6 +79,7 @@ class ImplementationService(
                 "Transition from $previousStatus to $target is not allowed"
             )
         }
+
 
         val normalizedComment = comment?.trim()?.takeIf { it.isNotEmpty() }
         if (target.requiresComment() && normalizedComment == null) {

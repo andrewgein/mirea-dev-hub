@@ -15,6 +15,12 @@ service RepositoryRpc {
 
     rpc GetPullRequest(GetPullRequestRequest)
         returns (GetPullRequestResponse);
+
+    rpc PrepareTransfer(PrepareTransferRequest)
+      returns (PrepareTransferResponse);
+
+    rpc TransferNextRepository(TransferNextRepositoryRequest)
+      returns (TransferProgressResponse);
 }
 
 message GetRepositoryRequest {
@@ -53,4 +59,23 @@ message GetPullRequestResponse {
     bool merged = 4;
     string head_ref = 5;
     string base_ref = 6;
+}
+
+message PrepareTransferRequest {
+    string project_id = 1;
+    string new_owner_id = 2;
+    string operation_id = 3;
+}
+
+message PrepareTransferResponse {}
+
+message TransferNextRepositoryRequest {
+    string project_id = 1;
+    string operation_id = 2;
+    string new_owner_id = 3;
+}
+
+message TransferProgressResponse {
+    int64 total = 1;
+    int64 completed = 2;
 }

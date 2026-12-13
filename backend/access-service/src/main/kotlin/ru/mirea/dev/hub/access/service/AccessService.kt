@@ -17,7 +17,8 @@ class AccessService(
     private val memberRepository: ProjectMemberRepository,
     private val projectClient: ProjectClient,
     private val profileClient: ProfileClient,
-    private val eventPublisher: EventPublisher
+    private val eventPublisher: EventPublisher,
+    private val projectLock: ProjectLock
 ) {
 
     @Transactional(readOnly = true)
@@ -55,6 +56,10 @@ class AccessService(
 
     @Transactional
     fun setMember(projectId: UUID, userId: UUID, role: ProjectRole, actor: AccessActor): ProjectMember {
+        projectLock.lock(projectId)
+        if (projectClient.isLocked(projectId)) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Project is temporarily locked")
+        }
         val project = projectClient.getProject(projectId)
         requirePermission(resolvePermissions(project, actor), ProjectPermission.MANAGE_MEMBERS)
 
@@ -91,6 +96,10 @@ class AccessService(
 
     @Transactional
     fun removeMember(projectId: UUID, userId: UUID, actor: AccessActor) {
+        projectLock.lock(projectId)
+        if (projectClient.isLocked(projectId)) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Project is temporarily locked")
+        }
         val project = projectClient.getProject(projectId)
         requirePermission(resolvePermissions(project, actor), ProjectPermission.MANAGE_MEMBERS)
 
@@ -113,6 +122,21 @@ class AccessService(
     }
 
     private fun resolvePermissions(project: ProjectAccessInfo, actor: AccessActor): Set<ProjectPermission> {
+        val permissions = resolveUnrestrictedPermissions(project, actor)
+        return if (projectClient.isLocked(project.id)) {
+            permissions.intersect(
+                setOf(
+                    ProjectPermission.READ_PROJECT,
+                    ProjectPermission.READ_REPOSITORY,
+                    ProjectPermission.VIEW_MEMBERS
+                )
+            )
+        } else {
+            permissions
+        }
+    }
+
+    private fun resolveUnrestrictedPermissions(project: ProjectAccessInfo, actor: AccessActor): Set<ProjectPermission> {
 
         if (actor.isAdmin || project.ownerId == actor.id) {
             return ProjectPermission.entries.toSet()
@@ -133,6 +157,35 @@ class AccessService(
         }
 
         return memberPermissions + visibilityPermissions
+    }
+
+    @Transactional(rollbackFor = [Exception::class])
+    fun clearTransferMembers(transferId: UUID, projectId: UUID, previousOwnerId: UUID, newOwnerId: UUID) {
+        require(previousOwnerId != newOwnerId)
+        projectLock.lock(projectId)
+
+        val operationId = projectClient.getActiveOperationId(projectId)
+        if (operationId != transferId) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Operation identity mismatch")
+        }
+
+        val project = projectClient.getProject(projectId)
+        if (project.ownerId != newOwnerId) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Unexpected project owner")
+        }
+
+        setOf(previousOwnerId, newOwnerId)
+            .forEach { userId ->
+                val member = memberRepository.findByProjectIdAndUserId(projectId, userId)
+                if (member != null && member.active) {
+                    member.active = false
+                    member.updatedAt = Instant.now()
+
+                    memberRepository.flush()
+
+                    eventPublisher.publish(ProjectMemberChangedEvent.from(member))
+                }
+            }
     }
 
     private fun requirePermission(permissions: Set<ProjectPermission>, permission: ProjectPermission) {

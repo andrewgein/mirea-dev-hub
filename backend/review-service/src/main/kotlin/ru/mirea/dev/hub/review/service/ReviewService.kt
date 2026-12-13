@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import ru.mirea.dev.hub.client.AccessClient
+import ru.mirea.dev.hub.client.ProjectClient
 import ru.mirea.dev.hub.client.RepositoryClient
 import ru.mirea.dev.hub.model.*
 import ru.mirea.dev.hub.repository.AssessmentRepository
@@ -22,6 +23,7 @@ class ReviewService(
     private val actionRepository: RequirementActionRepository,
     private val accessClient: AccessClient,
     private val repositoryClient: RepositoryClient,
+    private val projectClient: ProjectClient,
     private val eventPublisher: EventPublisher
 ) {
 
@@ -290,8 +292,13 @@ class ReviewService(
 
     private fun requireReviewer(projectId: UUID, actor: ReviewActor) {
         requireReadAccess(projectId, actor)
+
         if (!actor.isReviewer) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "Expert permission required")
+        }
+
+        if (projectClient.isLocked(projectId)) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Project is temporarily locked")
         }
     }
 

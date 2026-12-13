@@ -75,6 +75,10 @@ grpc:
       address: ${REPOSITORY_GRPC_ADDRESS:127.0.0.1:9105}
       internal-key: ${REPOSITORY_GRPC_KEY}
 
+    project:
+      address: ${PROJECT_GRPC_ADDRESS:127.0.0.1:9103}
+      internal-key: ${PROJECT_GRPC_KEY}
+
 review:
   sync:
     poll-interval-ms: 1000
