@@ -3,6 +3,7 @@ package ru.mirea.dev.hub.service
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.http.HttpStatus
+import ru.mirea.dev.hub.shared.notification.NotificationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
@@ -24,6 +25,7 @@ class ReviewService(
     private val accessClient: AccessClient,
     private val repositoryClient: RepositoryClient,
     private val projectClient: ProjectClient,
+    private val notificationEventPublisher: NotificationEventPublisher,
     private val eventPublisher: EventPublisher
 ) {
 
@@ -80,6 +82,11 @@ class ReviewService(
 
         eventPublisher.publish("REQUIREMENT_CREATED", requirement, actor.id)
 
+        notifyParticipants(
+            projectId = projectId,
+            actorId = actor.id,
+            text = "Эксперт добавил требование «${requirement.title}»"
+        )
         return requirement
     }
 
@@ -132,9 +139,14 @@ class ReviewService(
 
         recordAction(requirement, actor.id, "SUBMITTED")
 
-        eventPublisher.publish(
-            "REQUIREMENT_SUBMITTED", requirement, actor.id
-        )
+        eventPublisher.publish("REQUIREMENT_SUBMITTED", requirement, actor.id)
+
+        if (requirement.authorId != actor.id) {
+            notificationEventPublisher.publish(
+                recipientId = requirement.authorId,
+                text = "Требование «${requirement.title}» отправлено на проверку"
+            )
+        }
 
         return requirement
     }
@@ -205,9 +217,14 @@ class ReviewService(
             comment = normalizedComment
         )
 
-        eventPublisher.publish(
-            "REQUIREMENT_${requirement.status.name}", requirement, actor.id
-        )
+        eventPublisher.publish("REQUIREMENT_${requirement.status.name}", requirement, actor.id)
+
+        val text = when (decision) {
+            RequirementDecision.ACCEPT -> "Эксперт принял требование «${requirement.title}»"
+            RequirementDecision.RETURN -> "Требование «${requirement.title}» возвращено на доработку"
+            RequirementDecision.WAIVE -> "Эксперт снял требование «${requirement.title}»"
+        }
+        notifyParticipants(projectId = projectId, actorId = actor.id, text = text)
 
         return requirement
     }
@@ -247,6 +264,11 @@ class ReviewService(
         )
 
         eventPublisher.publish(assessment)
+        notifyParticipants(
+            projectId = projectId,
+            actorId = actor.id,
+            text = "Эксперт добавил новое заключение по проекту"
+        )
 
         return assessment
     }
@@ -336,5 +358,10 @@ class ReviewService(
 
     private fun conflict(message: String) =
         ResponseStatusException(HttpStatus.CONFLICT, message)
+
+    private fun notifyParticipants(projectId: UUID, actorId: UUID, text: String) {
+        val recipients = accessClient.findProjectParticipants(projectId) - actorId
+        notificationEventPublisher.publishAll(recipients, text)
+    }
 
 }

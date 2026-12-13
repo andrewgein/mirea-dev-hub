@@ -16,6 +16,7 @@ import java.util.UUID
 class TransferService(
     private val repository: TransferRepository,
     private val projectClient: ProjectClient,
+    private val transferNotificationService: TransferNotificationService,
     private val eventPublisher: EventPublisher
 ) {
 
@@ -59,6 +60,7 @@ class TransferService(
         )
 
         eventPublisher.publish(transfer)
+        transferNotificationService.publish(transfer)
         return transfer
     }
 
@@ -150,6 +152,7 @@ class TransferService(
         repository.flush()
 
         eventPublisher.publish(transfer)
+        transferNotificationService.publish(transfer)
 
         return transfer
     }

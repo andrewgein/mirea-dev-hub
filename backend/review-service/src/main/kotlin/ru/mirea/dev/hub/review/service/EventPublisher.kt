@@ -22,6 +22,7 @@ class EventPublisher(
             type = type,
             projectId = requirement.projectId,
             actorId = actorId,
+            authorId = requirement.authorId,
             requirementId = requirement.id,
             repositoryId = requirement.repositoryId,
             status = requirement.status.name,

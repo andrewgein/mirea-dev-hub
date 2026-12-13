@@ -1,5 +1,8 @@
 rootProject.name = "implementation-service"
 
+include(":notifications")
+project(":notifications").projectDir = file("../shared/notifications")
+
 include(":grpc-contracts")
 project(":grpc-contracts").projectDir = file("../shared")
 

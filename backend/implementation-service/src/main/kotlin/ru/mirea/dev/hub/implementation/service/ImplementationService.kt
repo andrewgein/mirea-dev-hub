@@ -3,6 +3,7 @@ package ru.mirea.dev.hub.service
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.http.HttpStatus
+import ru.mirea.dev.hub.shared.notification.NotificationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
@@ -23,6 +24,7 @@ class ImplementationService(
     private val accessClient: AccessClient,
     private val projectClient: ProjectClient,
     private val reviewClient: ReviewClient,
+    private val notificationEventPublisher: NotificationEventPublisher,
     private val eventPublisher: EventPublisher
 ) {
 
@@ -137,6 +139,23 @@ class ImplementationService(
                 version = transition.implementationVersion,
                 occurredAt = transition.createdAt
             )
+        )
+
+        val recipients = accessClient.findProjectParticipants(projectId) - actor.id
+
+        val statusName = when (target) {
+            ImplementationStatus.NOT_REVIEWED -> "Не рассматривался"
+            ImplementationStatus.UNDER_REVIEW -> "На рассмотрении"
+            ImplementationStatus.CHANGES_REQUIRED -> "Требуется доработка"
+            ImplementationStatus.READY_FOR_PILOT -> "Готов к пилотированию"
+            ImplementationStatus.PILOT_IMPLEMENTATION -> "Пилотное внедрение"
+            ImplementationStatus.IMPLEMENTED -> "Внедрён"
+            ImplementationStatus.REJECTED -> "Не одобрен"
+        }
+
+        notificationEventPublisher.publishAll(
+            recipients = recipients,
+            text = "Статус внедрения проекта изменён на «$statusName»"
         )
 
         return saved

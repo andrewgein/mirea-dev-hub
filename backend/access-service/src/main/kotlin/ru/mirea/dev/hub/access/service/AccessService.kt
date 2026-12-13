@@ -1,6 +1,7 @@
 package ru.mirea.dev.hub.service
 
 import org.springframework.http.HttpStatus
+import ru.mirea.dev.hub.shared.notification.NotificationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
@@ -18,7 +19,8 @@ class AccessService(
     private val projectClient: ProjectClient,
     private val profileClient: ProfileClient,
     private val eventPublisher: EventPublisher,
-    private val projectLock: ProjectLock
+    private val notificationEventPublisher: NotificationEventPublisher,
+    private val projectLock: ProjectLock,
 ) {
 
     @Transactional(readOnly = true)
@@ -52,6 +54,15 @@ class AccessService(
         val permissions = resolvePermissions(project, actor)
         requirePermission(permissions, ProjectPermission.VIEW_MEMBERS)
         return memberRepository.findAllByProjectIdAndActiveTrue(projectId)
+    }
+
+    @Transactional(readOnly = true)
+    fun findProjectParticipants(projectId: UUID): Set<UUID> {
+        val project = projectClient.getProject(projectId)
+        return memberRepository
+            .findAllByProjectIdAndActiveTrue(projectId)
+            .map { it.userId }
+            .toSet() + project.ownerId
     }
 
     @Transactional
@@ -90,6 +101,18 @@ class AccessService(
         val savedMember = memberRepository.saveAndFlush(member)
 
         eventPublisher.publish(ProjectMemberChangedEvent.from(savedMember))
+        if (userId != actor.id) {
+            val roleName = when (role) {
+                ProjectRole.VIEWER -> "Наблюдатель"
+                ProjectRole.DEVELOPER -> "Разработчик"
+                ProjectRole.MAINTAINER -> "Сопровождающий"
+            }
+
+            notificationEventPublisher.publish(
+                recipientId = userId,
+                text = "Вам предоставлена роль «$roleName» в проекте"
+            )
+        }
 
         return savedMember
     }
@@ -119,6 +142,12 @@ class AccessService(
         memberRepository.flush()
 
         eventPublisher.publish(ProjectMemberChangedEvent.from(member))
+        if (userId != actor.id) {
+            notificationEventPublisher.publish(
+                recipientId = userId,
+                text = "Ваша роль в проекте была отозвана"
+            )
+        }
     }
 
     private fun resolvePermissions(project: ProjectAccessInfo, actor: AccessActor): Set<ProjectPermission> {

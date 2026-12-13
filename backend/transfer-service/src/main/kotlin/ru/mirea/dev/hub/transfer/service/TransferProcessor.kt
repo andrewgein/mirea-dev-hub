@@ -18,7 +18,8 @@ class TransferProcessor(
     private val projectClient: ProjectClient,
     private val accessClient: AccessClient,
     private val repositoryClient: RepositoryClient,
-    private val eventPublisher: EventPublisher
+    private val eventPublisher: EventPublisher,
+    private val transferNotificationService: TransferNotificationService
 ) {
 
     private val logger = LoggerFactory.getLogger(TransferProcessor::class.java)
@@ -70,6 +71,7 @@ class TransferProcessor(
             repository.flush()
 
             eventPublisher.publish(transfer)
+            transferNotificationService.publish(transfer)
         } else {
             transfer.step = nextStep
             val delay = if (step == nextStep) 1L else 0L
