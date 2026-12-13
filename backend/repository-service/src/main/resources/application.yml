@@ -1,0 +1,100 @@
+server:
+  port: 9005
+
+spring:
+  application:
+    name: repository-service
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5438/repository_db}
+    username: ${DB_USERNAME:repository}
+    password: ${DB_PASSWORD}
+
+  jpa:
+    open-in-view: false
+
+    hibernate:
+      ddl-auto: validate
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  mvc:
+    problemdetails:
+      enabled: true
+
+  task:
+    scheduling:
+      pool:
+        size: 3
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${AUTH_ISSUER:http://localhost:9000}
+          jwk-set-uri: ${AUTH_JWK_SET_URI:http://localhost:9000/oauth2/jwks}
+
+          audiences:
+            - mirea-forge-api
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+    consumer:
+      group-id: repository-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+      acks: all
+
+      properties:
+        enable.idempotence: true
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 15000
+
+    listener:
+      ack-mode: record
+
+grpc:
+  client:
+    access:
+      address: ${ACCESS_GRPC_ADDRESS:127.0.0.1:9104}
+      internal-key: ${ACCESS_GRPC_KEY}
+
+    project:
+      address: ${PROJECT_GRPC_ADDRESS:127.0.0.1:9103}
+      internal-key: ${PROJECT_GRPC_KEY}
+
+gitea:
+  base-url: ${GITEA_URL:http://localhost:3000}
+  public-url: ${GIT_PUBLIC_URL:http://localhost:3000}
+
+  admin-username: ${GITEA_ADMIN_USERNAME}
+  admin-token: ${GITEA_ADMIN_TOKEN}
+
+  webhook-secret: ${GITEA_WEBHOOK_SECRET}
+
+repository:
+  sync:
+    poll-interval-ms: 1000
+  account-sync:
+    poll-interval-ms: 1000
+
+outbox:
+  poll-interval-ms: 1000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

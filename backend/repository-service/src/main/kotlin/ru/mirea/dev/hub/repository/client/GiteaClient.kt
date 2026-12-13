@@ -1,0 +1,191 @@
+package ru.mirea.dev.hub.client
+
+import com.fasterxml.jackson.databind.JsonNode
+import org.springframework.http.HttpHeaders
+import org.springframework.stereotype.Component
+import org.springframework.web.client.RestClient
+import org.springframework.web.client.RestClientResponseException
+import ru.mirea.dev.hub.config.GiteaProperties
+import ru.mirea.dev.hub.model.gitea.GiteaRepository
+import ru.mirea.dev.hub.model.gitea.GiteaUser
+
+@Component
+class GiteaClient(
+    private val giteaRestClient: RestClient,
+    private val properties: GiteaProperties
+) {
+
+    private val authorization: String
+        get() = "token ${properties.adminToken}"
+
+    fun createUser(username: String, email: String, password: String): GiteaUser {
+        return requireNotNull(
+            giteaRestClient.post()
+                .uri("/admin/users")
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .body(
+                    mapOf(
+                        "username" to username,
+                        "email" to email,
+                        "password" to password,
+                        "must_change_password" to false,
+                        "send_notify" to false,
+                        "visibility" to "private"
+                    )
+                )
+                .retrieve()
+                .body(GiteaUser::class.java)
+        )
+    }
+
+    fun findUser(username: String): GiteaUser? {
+        return nullableOnNotFound {
+            giteaRestClient.get()
+                .uri("/users/{username}", username)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .retrieve()
+                .body(GiteaUser::class.java)
+        }
+    }
+
+    fun getUserAs(username: String): GiteaUser {
+        return requireNotNull(
+            giteaRestClient.get()
+                .uri("/user")
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .header("Sudo", username)
+                .retrieve()
+                .body(GiteaUser::class.java)
+        )
+    }
+
+    fun updatePassword(username: String, password: String) {
+        giteaRestClient.patch()
+            .uri("/admin/users/{username}", username)
+            .header(HttpHeaders.AUTHORIZATION, authorization)
+            .body(
+                mapOf(
+                    "password" to password,
+                    "must_change_password" to false
+                )
+            )
+            .retrieve()
+            .toBodilessEntity()
+    }
+
+    fun createRepository(owner: String, name: String, description: String): GiteaRepository {
+        return requireNotNull(
+            giteaRestClient.post()
+                .uri("/admin/users/{username}/repos", owner)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .body(
+                    mapOf(
+                        "name" to name,
+                        "description" to description,
+                        "private" to true,
+                        "auto_init" to true,
+                        "default_branch" to "main"
+                    )
+                )
+                .retrieve()
+                .body(GiteaRepository::class.java)
+        )
+    }
+
+    fun findRepository(owner: String, name: String): GiteaRepository? {
+        return nullableOnNotFound {
+            giteaRestClient.get()
+                .uri("/repos/{owner}/{repo}", owner, name)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .header("Sudo", owner)
+                .retrieve()
+                .body(GiteaRepository::class.java)
+        }
+    }
+
+    fun setCollaborator(owner: String, repository: String, username: String, writable: Boolean) {
+        giteaRestClient.put()
+            .uri("/repos/{owner}/{repo}/collaborators/{user}", owner, repository, username)
+            .header(HttpHeaders.AUTHORIZATION, authorization)
+            .header("Sudo", owner)
+            .body(
+                mapOf("permission" to if (writable) "write" else "read")
+            )
+            .retrieve()
+            .toBodilessEntity()
+    }
+
+    fun removeCollaborator(owner: String, repository: String, username: String) {
+        nullableOnNotFound {
+            giteaRestClient.delete()
+                .uri("/repos/{owner}/{repo}/collaborators/{user}", owner, repository, username)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .header("Sudo", owner)
+                .retrieve()
+                .toBodilessEntity()
+        }
+    }
+
+    fun findCollaborators(owner: String, repository: String): List<GiteaUser> {
+        val result = mutableListOf<GiteaUser>()
+        for (page in 1..1000) {
+            val users = requireNotNull(
+                giteaRestClient.get()
+                    .uri("/repos/{owner}/{repo}/collaborators" + "?page={page}&limit=50", owner, repository, page)
+                    .header(HttpHeaders.AUTHORIZATION, authorization)
+                    .header("Sudo", owner)
+                    .retrieve()
+                    .body(Array<GiteaUser>::class.java)
+            )
+
+            if (users.isEmpty()) {
+                return result
+            }
+
+            result.addAll(users)
+        }
+
+        error("Collaborator pagination limit exceeded")
+    }
+
+    fun getBranches(owner: String, repository: String, page: Int): JsonNode {
+        return getRepositoryData(owner, repository, "/branches?page={page}&limit=20", page)
+    }
+
+    fun getCommits(owner: String, repository: String, page: Int): JsonNode {
+        return getRepositoryData(owner, repository, "/commits?page={page}&limit=20", page)
+    }
+
+    fun getIssues(owner: String, repository: String, page: Int): JsonNode {
+        return getRepositoryData(owner, repository, "/issues?type=issues&state=all&page={page}&limit=20", page)
+    }
+
+    fun getPullRequests(owner: String, repository: String, page: Int): JsonNode {
+        return getRepositoryData(owner, repository, "/pulls?state=all&page={page}&limit=20", page)
+    }
+
+    private fun getRepositoryData(owner: String, repository: String, path: String, page: Int): JsonNode {
+
+        return requireNotNull(
+            giteaRestClient.get()
+                .uri("/repos/{owner}/{repo}$path", owner, repository, page)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .header("Sudo", owner)
+                .retrieve()
+                .body(JsonNode::class.java)
+        )
+    }
+
+    private fun <T> nullableOnNotFound(operation: () -> T?): T? {
+        return try {
+            operation()
+        } catch (exception: RestClientResponseException) {
+            if (exception.statusCode.value() == 404) {
+                null
+            } else {
+                throw exception
+            }
+        }
+    }
+
+}

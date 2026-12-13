@@ -1,0 +1,140 @@
+package ru.mirea.dev.hub.service
+
+import com.fasterxml.jackson.databind.JsonNode
+import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.http.HttpStatus
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.server.ResponseStatusException
+import ru.mirea.dev.hub.client.AccessClient
+import ru.mirea.dev.hub.client.GiteaClient
+import ru.mirea.dev.hub.client.ProjectClient
+import ru.mirea.dev.hub.model.*
+import ru.mirea.dev.hub.repository.GitRepositoryRepository
+import java.util.Locale
+import java.util.UUID
+
+@Service
+class RepositoryService(
+    private val repository: GitRepositoryRepository,
+    private val accessClient: AccessClient,
+    private val giteaClient: GiteaClient,
+    private val projectClient: ProjectClient,
+    private val accountService: GiteaAccountService
+) {
+
+    @Transactional
+    fun create(projectId: UUID, name: String): GitRepository {
+        accessClient.requirePermission(projectId, ProjectPermission.MANAGE_REPOSITORIES)
+
+        val ownerId = projectClient.getOwnerId(projectId)
+        val owner = accountService.findReady(ownerId)
+        val normalizedName = name.trim().lowercase(Locale.ROOT)
+
+        if (normalizedName.endsWith(".git") || normalizedName.endsWith(".wiki")) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid repository name")
+        }
+
+        if (repository.existsByOwnerIdAndName(ownerId, normalizedName)) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Repository name is already in use")
+        }
+
+        return try {
+            repository.saveAndFlush(
+                GitRepository(
+                    id = UUID.randomUUID(),
+                    projectId = projectId,
+                    ownerId = ownerId,
+                    ownerUsername = owner.giteaUsername,
+                    name = normalizedName
+                )
+            )
+        } catch (exception: DataIntegrityViolationException) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Repository name is already in use")
+        }
+    }
+
+    @Transactional(readOnly = true)
+    fun findAll(projectId: UUID): List<GitRepository> {
+        accessClient.requirePermission(projectId, ProjectPermission.READ_REPOSITORY)
+        return repository.findAllByProjectIdOrderByNameAsc(projectId)
+    }
+
+    @Transactional(readOnly = true)
+    fun findById(id: UUID): GitRepository {
+        val gitRepository = repository.findById(id).orElseThrow {
+            ResponseStatusException(HttpStatus.NOT_FOUND, "Repository not found")
+        }
+        accessClient.requirePermission(gitRepository.projectId, ProjectPermission.READ_REPOSITORY)
+        return gitRepository
+    }
+
+    fun getBranches(id: UUID, page: Int): List<Map<String, Any?>> {
+        val repo = getReadyRepository(id)
+        return giteaClient
+            .getBranches(repo.ownerUsername, repo.name, page)
+            .map {
+                mapOf(
+                    "name" to it.path("name").asText(),
+                    "commit" to it.path("commit").path("id").asText(),
+                    "protected" to it.path("protected").asBoolean()
+                )
+            }
+    }
+
+    fun getCommits(id: UUID, page: Int): List<Map<String, Any?>> {
+        val repo = getReadyRepository(id)
+        return giteaClient
+            .getCommits(repo.ownerUsername, repo.name, page)
+            .map {
+                mapOf(
+                    "sha" to it.path("sha").asText(),
+                    "message" to it.path("commit").path("message").asText(),
+                    "author" to it.path("commit").path("author").path("name").asText(),
+                    "createdAt" to it.path("created").asText()
+                )
+            }
+    }
+
+    fun getIssues(id: UUID, page: Int): List<Map<String, Any?>> {
+        val repo = getReadyRepository(id)
+        return giteaClient
+            .getIssues(repo.ownerUsername, repo.name, page)
+            .map { toIssue(it) }
+    }
+
+    fun getPullRequests(id: UUID, page: Int): List<Map<String, Any?>> {
+        val repo = getReadyRepository(id)
+
+        return giteaClient
+            .getPullRequests(repo.ownerUsername, repo.name, page)
+            .map {
+                toIssue(it) + mapOf(
+                    "merged" to it.path("merged").asBoolean()
+                )
+            }
+    }
+
+    private fun toIssue(node: JsonNode): Map<String, Any?> {
+
+        return mapOf(
+            "number" to node.path("number").asLong(),
+            "title" to node.path("title").asText(),
+            "body" to node.path("body").asText(),
+            "state" to node.path("state").asText(),
+            "author" to node.path("user").path("login").asText(),
+            "htmlUrl" to node.path("html_url").asText(),
+            "createdAt" to node.path("created_at").asText()
+        )
+    }
+
+    private fun getReadyRepository(id: UUID): GitRepository {
+        val repo = findById(id)
+
+        if (repo.status != RepositoryStatus.READY) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Repository is not ready")
+        }
+
+        return repo
+    }
+}

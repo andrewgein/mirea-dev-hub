@@ -27,6 +27,20 @@ class AccessService(
     }
 
     @Transactional(readOnly = true)
+    fun getRepositoryAccess(projectId: UUID): Map<UUID, Boolean> {
+        val project = projectClient.getProject(projectId)
+        val grants = memberRepository
+            .findAllByProjectIdAndActiveTrue(projectId)
+            .associate {
+                it.userId to (ProjectPermission.WRITE_REPOSITORY in it.role.permissions)
+            }
+            .toMutableMap()
+
+        grants[project.ownerId] = true
+        return grants
+    }
+
+    @Transactional(readOnly = true)
     fun findMemberProjectIds(userId: UUID): List<UUID> {
         return memberRepository.findMemberProjectIds(userId)
     }

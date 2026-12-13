@@ -1,0 +1,59 @@
+services:
+
+  gitea:
+    image: ${GITEA_IMAGE:-docker.gitea.com/gitea:1.27.3}
+    container_name: devhub-gitea
+
+    environment:
+      GITEA__service__DISABLE_REGISTRATION: "true"
+      GITEA__service__REQUIRE_SIGNIN_VIEW: "true"
+      GITEA__service__ENABLE_BASIC_AUTHENTICATION: "true"
+
+      GITEA__server__DISABLE_SSH: "true"
+
+      GITEA__repository__ENABLE_PUSH_CREATE_USER: "false"
+      GITEA__repository__ENABLE_PUSH_CREATE_ORG: "false"
+
+      GITEA__actions__ENABLED: "false"
+
+      GITEA__server__ROOT_URL: ${GIT_PUBLIC_URL:-http://localhost:3000}/
+
+    ports:
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:2222:22"
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    volumes:
+      - gitea-data:/data
+
+    depends_on:
+      gitea-db:
+        condition: service_healthy
+
+    restart: unless-stopped
+
+  gitea-db:
+    image: postgres:17-alpine
+    container_name: gitea-db
+
+    environment:
+      POSTGRES_DB: gitea
+      POSTGRES_USER: gitea
+      POSTGRES_PASSWORD: ${GITEA_DB_PASSWORD:?Set GITEA_DB_PASSWORD}
+
+    volumes:
+      - gitea-db-data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gitea -d gitea"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+    restart: unless-stopped
+
+volumes:
+  gitea-data:
+  gitea-db-data:

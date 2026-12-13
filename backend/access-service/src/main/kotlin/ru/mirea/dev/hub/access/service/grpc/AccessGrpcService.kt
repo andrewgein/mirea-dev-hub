@@ -51,6 +51,30 @@ class AccessGrpcService(
         }
     }
 
+    override fun getRepositoryAccess(
+        request: GetRepositoryAccessRequest,
+        responseObserver: StreamObserver<GetRepositoryAccessResponse>
+    ) {
+        execute(responseObserver) {
+            val grants = accessService.getRepositoryAccess(UUID.fromString(request.projectId))
+
+            GetRepositoryAccessResponse.newBuilder()
+                .addAllGrants(
+                    grants.map { (userId, writable) ->
+                        RepositoryGrant.newBuilder()
+                            .setUserId(userId.toString())
+                            .setLevel(
+                                if (writable) {
+                                    RepositoryAccessLevel.WRITE
+                                } else {
+                                    RepositoryAccessLevel.READ
+                                }
+                            ).build()
+                    }
+                ).build()
+        }
+    }
+
     private fun getActor(): AccessActor {
         val authorization = GrpcServerConfig.AUTHORIZATION.get()
         if (authorization == null || !authorization.startsWith("Bearer ")) {

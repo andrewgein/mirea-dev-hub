@@ -1,0 +1,21 @@
+services:
+
+  repository-db:
+    image: postgres:17-alpine
+    container_name: repository-db
+
+    environment:
+      POSTGRES_DB: repository_db
+      POSTGRES_USER: repository
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+
+    ports:
+      - "127.0.0.1:5438:5432"
+
+    volumes:
+      - repository-db-data:/var/lib/postgresql/data
+
+    restart: unless-stopped
+
+volumes:
+  repository-db-data:
