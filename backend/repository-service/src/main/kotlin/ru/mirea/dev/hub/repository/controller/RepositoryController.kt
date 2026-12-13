@@ -7,6 +7,11 @@ import org.springframework.web.bind.annotation.*
 import ru.mirea.dev.hub.controller.dto.CreateRepositoryRequest
 import ru.mirea.dev.hub.controller.dto.RepositoryResponse
 import ru.mirea.dev.hub.service.RepositoryService
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.security.oauth2.jwt.Jwt
+import jakarta.validation.constraints.Positive
+import ru.mirea.dev.hub.controller.dto.CreatePullRequestRequest
+import ru.mirea.dev.hub.controller.dto.MergePullRequestRequest
 import java.util.UUID
 
 @RestController
@@ -64,5 +69,50 @@ class RepositoryController(
         @RequestParam(defaultValue = "1")
         @Min(1) page: Int
     ) = repositoryService.getPullRequests(id, page)
+
+    @PostMapping("/{id}/pulls")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun createPullRequest(
+        @AuthenticationPrincipal jwt: Jwt,
+        @PathVariable id: UUID,
+        @Valid @RequestBody request: CreatePullRequestRequest
+    ) = repositoryService.createPullRequest(
+        id = id,
+        actorId = UUID.fromString(jwt.subject),
+        title = request.title,
+        body = request.body,
+        head = request.head,
+        base = request.base
+    )
+
+    @GetMapping("/{id}/pulls/{number}")
+    fun getPullRequest(
+        @PathVariable id: UUID,
+        @PathVariable @Positive number: Long
+    ) = repositoryService.getPullRequest(id, number)
+
+    @GetMapping("/{id}/pulls/{number}/diff", produces = ["text/plain"])
+    fun getPullRequestDiff(
+        @PathVariable id: UUID,
+        @PathVariable @Positive number: Long
+    ) = repositoryService.getPullRequestDiff(id, number)
+
+    @PostMapping("/{id}/pulls/{number}/merge")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun mergePullRequest(
+        @AuthenticationPrincipal jwt: Jwt,
+        @PathVariable id: UUID,
+        @PathVariable
+        @Positive number: Long,
+        @Valid @RequestBody request: MergePullRequestRequest
+    ) {
+
+        repositoryService.mergePullRequest(
+            id = id,
+            actorId = UUID.fromString(jwt.subject),
+            number = number,
+            headCommitId = request.headCommitId
+        )
+    }
 
 }

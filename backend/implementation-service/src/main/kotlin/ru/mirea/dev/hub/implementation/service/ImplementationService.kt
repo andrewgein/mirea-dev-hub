@@ -12,6 +12,7 @@ import ru.mirea.dev.hub.model.*
 import ru.mirea.dev.hub.contracts.ImplementationStatusChangedEvent
 import ru.mirea.dev.hub.repository.ImplementationRepository
 import ru.mirea.dev.hub.repository.ImplementationTransitionRepository
+import ru.mirea.dev.hub.client.ReviewClient
 import java.time.Instant
 import java.util.UUID
 
@@ -21,6 +22,7 @@ class ImplementationService(
     private val transitionRepository: ImplementationTransitionRepository,
     private val accessClient: AccessClient,
     private val projectClient: ProjectClient,
+    private val reviewClient: ReviewClient,
     private val eventPublisher: EventPublisher
 ) {
 
@@ -78,6 +80,23 @@ class ImplementationService(
         if (target.requiresComment() && normalizedComment == null) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Comment is required")
         }
+
+        if (target in setOf(
+                ImplementationStatus.READY_FOR_PILOT,
+                ImplementationStatus.PILOT_IMPLEMENTATION,
+                ImplementationStatus.IMPLEMENTED
+            )
+        ) {
+
+            val blockingRequirements = reviewClient.countBlockingRequirements(projectId)
+            if (blockingRequirements > 0) {
+                throw ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "There are $blockingRequirements " + "unresolved mandatory requirements"
+                )
+            }
+        }
+
 
         val now = Instant.now()
 

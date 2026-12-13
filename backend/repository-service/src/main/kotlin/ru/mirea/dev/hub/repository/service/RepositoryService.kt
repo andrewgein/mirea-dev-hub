@@ -115,8 +115,90 @@ class RepositoryService(
             }
     }
 
-    private fun toIssue(node: JsonNode): Map<String, Any?> {
+    fun createPullRequest(
+        id: UUID,
+        actorId: UUID,
+        title: String,
+        body: String,
+        head: String,
+        base: String
+    ): Map<String, Any> {
 
+        val repo = getReadyRepository(id)
+
+        accessClient.requirePermission(repo.projectId, ProjectPermission.WRITE_REPOSITORY)
+
+        if (head == base || ':' in head) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid source branch")
+        }
+
+        val username = getActorUsername(actorId)
+
+        val pullRequest = giteaClient.createPullRequest(
+            owner = repo.ownerUsername,
+            repository = repo.name,
+            actorUsername = username,
+            title = title.trim(),
+            body = body.trim(),
+            head = head,
+            base = base
+        )
+
+        return toPullRequest(pullRequest)
+    }
+
+    fun mergePullRequest(id: UUID, actorId: UUID, number: Long, headCommitId: String) {
+
+        val repo = getReadyRepository(id)
+
+        accessClient.requirePermission(repo.projectId, ProjectPermission.MANAGE_REPOSITORIES)
+
+        giteaClient.mergePullRequest(
+            owner = repo.ownerUsername,
+            repository = repo.name,
+            actorUsername = getActorUsername(actorId),
+            number = number,
+            headCommitId = headCommitId
+        )
+    }
+
+    fun getPullRequest(id: UUID, number: Long): Map<String, Any> {
+
+        val repo = getReadyRepository(id)
+
+        return toPullRequest(giteaClient.getPullRequest(repo.ownerUsername, repo.name, number))
+    }
+
+    fun getPullRequestDiff(id: UUID, number: Long): String {
+        val repo = getReadyRepository(id)
+        return giteaClient.getPullRequestDiff(repo.ownerUsername, repo.name, number)
+    }
+
+    private fun getActorUsername(actorId: UUID): String {
+        val account = accountService.findReady(actorId)
+        val remote = giteaClient.getUserAs(account.giteaUsername)
+
+        check(remote.id == account.giteaUserId)
+        check(!remote.isAdmin)
+
+        return account.giteaUsername
+    }
+
+    private fun toPullRequest(node: JsonNode): Map<String, Any> {
+        return mapOf(
+            "number" to node.path("number").asLong(),
+            "title" to node.path("title").asText(),
+            "body" to node.path("body").asText(),
+            "state" to node.path("state").asText(),
+            "merged" to node.path("merged").asBoolean(),
+            "head" to node.path("head").path("ref").asText(),
+            "base" to node.path("base").path("ref").asText(),
+            "headCommitId" to node.path("head").path("sha").asText(),
+            "author" to node.path("user").path("login").asText()
+        )
+    }
+
+    private fun toIssue(node: JsonNode): Map<String, Any?> {
         return mapOf(
             "number" to node.path("number").asLong(),
             "title" to node.path("title").asText(),

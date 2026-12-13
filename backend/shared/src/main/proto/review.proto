@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package review.v1;
+
+option java_package = "ru.mirea.dev.hub.grpc.review";
+option java_multiple_files = true;
+
+service ReviewRpc {
+
+    rpc GetBlockingRequirements(GetBlockingRequirementsRequest)
+        returns (GetBlockingRequirementsResponse);
+}
+
+message GetBlockingRequirementsRequest {
+    string project_id = 1;
+}
+
+message GetBlockingRequirementsResponse {
+    int64 count = 1;
+}

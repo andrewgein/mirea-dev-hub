@@ -66,6 +66,11 @@ spring:
       ack-mode: record
 
 grpc:
+  server:
+    host: 127.0.0.1
+    port: 9105
+    internal-key: ${REPOSITORY_GRPC_KEY}
+
   client:
     access:
       address: ${ACCESS_GRPC_ADDRESS:127.0.0.1:9104}

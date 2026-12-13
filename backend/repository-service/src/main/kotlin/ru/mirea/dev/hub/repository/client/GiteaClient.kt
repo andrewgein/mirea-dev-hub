@@ -164,6 +164,74 @@ class GiteaClient(
         return getRepositoryData(owner, repository, "/pulls?state=all&page={page}&limit=20", page)
     }
 
+    fun createPullRequest(
+        owner: String,
+        repository: String,
+        actorUsername: String,
+        title: String,
+        body: String,
+        head: String,
+        base: String
+    ): JsonNode {
+        return requireNotNull(
+            giteaRestClient.post()
+                .uri("/repos/{owner}/{repo}/pulls", owner, repository)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .header("Sudo", actorUsername)
+                .body(mapOf("title" to title, "body" to body, "head" to head, "base" to base))
+                .retrieve()
+                .body(JsonNode::class.java)
+        )
+    }
+
+    fun mergePullRequest(owner: String, repository: String, actorUsername: String, number: Long, headCommitId: String) {
+        giteaRestClient.post()
+            .uri("/repos/{owner}/{repo}/pulls/{index}/merge", owner, repository, number)
+            .header(HttpHeaders.AUTHORIZATION, authorization)
+            .header("Sudo", actorUsername)
+            .body(mapOf("Do" to "merge", "head_commit_id" to headCommitId))
+            .retrieve()
+            .toBodilessEntity()
+    }
+
+    fun getPullRequestDiff(owner: String, repository: String, number: Long): String {
+        return requireNotNull(
+            giteaRestClient.get()
+                .uri("/repos/{owner}/{repo}/pulls/{index}.diff", owner, repository, number)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .header("Sudo", owner)
+                .retrieve()
+                .body(String::class.java)
+        )
+    }
+
+    fun createIssue(owner: String, repository: String, title: String, body: String): JsonNode {
+        return requireNotNull(
+            giteaRestClient.post()
+                .uri("/repos/{owner}/{repo}/issues", owner, repository)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .body(
+                    mapOf(
+                        "title" to title,
+                        "body" to body
+                    )
+                )
+                .retrieve()
+                .body(JsonNode::class.java)
+        )
+    }
+
+    fun getPullRequest(owner: String, repository: String, number: Long): JsonNode {
+        return requireNotNull(
+            giteaRestClient.get()
+                .uri("/repos/{owner}/{repo}/pulls/{index}", owner, repository, number)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .header("Sudo", owner)
+                .retrieve()
+                .body(JsonNode::class.java)
+        )
+    }
+
     private fun getRepositoryData(owner: String, repository: String, path: String, page: Int): JsonNode {
 
         return requireNotNull(

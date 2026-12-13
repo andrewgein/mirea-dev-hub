@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Configuration
 import ru.mirea.dev.hub.client.InternalGrpcClient
 import ru.mirea.dev.hub.grpc.access.AccessRpcGrpc
 import ru.mirea.dev.hub.grpc.project.ProjectRpcGrpc
+import ru.mirea.dev.hub.grpc.review.ReviewRpcGrpc
 
 @Configuration
 class GrpcClientConfig {
@@ -37,4 +38,15 @@ class GrpcClientConfig {
     fun projectStub(@Qualifier("projectChannel") channel: ManagedChannel): ProjectRpcGrpc.ProjectRpcBlockingStub {
         return ProjectRpcGrpc.newBlockingStub(channel)
     }
+
+    @Bean(destroyMethod = "shutdownNow")
+    fun reviewChannel(
+        @Value("\${grpc.client.review.address}") address: String,
+        @Value("\${grpc.client.review.internal-key}") internalKey: String
+    ): ManagedChannel =
+        InternalGrpcClient.createChannel(address, internalKey)
+
+    @Bean
+    fun reviewStub(@Qualifier("reviewChannel") channel: ManagedChannel): ReviewRpcGrpc.ReviewRpcBlockingStub =
+        ReviewRpcGrpc.newBlockingStub(channel)
 }

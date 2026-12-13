@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package repository.v1;
+
+option java_package = "ru.mirea.dev.hub.grpc.repository";
+option java_multiple_files = true;
+
+service RepositoryRpc {
+
+    rpc GetRepository(GetRepositoryRequest)
+        returns (GetRepositoryResponse);
+
+    rpc EnsureIssue(EnsureIssueRequest)
+        returns (EnsureIssueResponse);
+
+    rpc GetPullRequest(GetPullRequestRequest)
+        returns (GetPullRequestResponse);
+}
+
+message GetRepositoryRequest {
+    string repository_id = 1;
+    string project_id = 2;
+}
+
+message GetRepositoryResponse {
+    string repository_id = 1;
+    string project_id = 2;
+    bool ready = 3;
+}
+
+message EnsureIssueRequest {
+    string repository_id = 1;
+    string project_id = 2;
+    string requirement_id = 3;
+    string title = 4;
+    string description = 5;
+}
+
+message EnsureIssueResponse {
+    int64 issue_number = 1;
+}
+
+message GetPullRequestRequest {
+    string repository_id = 1;
+    string project_id = 2;
+    int64 number = 3;
+}
+
+message GetPullRequestResponse {
+    int64 number = 1;
+    string title = 2;
+    string state = 3;
+    bool merged = 4;
+    string head_ref = 5;
+    string base_ref = 6;
+}

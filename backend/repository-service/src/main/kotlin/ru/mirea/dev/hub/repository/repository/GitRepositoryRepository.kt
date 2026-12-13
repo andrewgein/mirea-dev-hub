@@ -5,6 +5,8 @@ import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import ru.mirea.dev.hub.model.GitRepository
+import jakarta.persistence.LockModeType
+import org.springframework.data.jpa.repository.Lock
 import java.util.UUID
 
 interface GitRepositoryRepository : JpaRepository<GitRepository, UUID> {
@@ -33,4 +35,14 @@ interface GitRepositoryRepository : JpaRepository<GitRepository, UUID> {
     """
     )
     fun scheduleSynchronization(@Param("projectId") projectId: UUID): Int
+
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query(
+        """
+        SELECT r FROM GitRepository r
+        WHERE r.id = :id
+        """
+    )
+    fun findByIdForUpdate(@Param("id") id: UUID): GitRepository?
 }
