@@ -40,7 +40,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     credentials: 'same-origin',
   })
 
-  if (response.status === 401) window.location.assign('/oauth2/authorization/forge')
+  if (response.status === 401) window.location.assign('/oauth2/authorization/devhub')
 
   if (!response.ok) {
     let problem: ProblemDetail | undefined

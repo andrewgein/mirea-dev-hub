@@ -89,7 +89,7 @@ async function register() {
             Уже есть аккаунт?
             <a
               class="font-medium text-primary underline-offset-4 hover:underline"
-              href="/oauth2/authorization/forge"
+              href="/oauth2/authorization/devhub"
             >
               Войти
             </a>
