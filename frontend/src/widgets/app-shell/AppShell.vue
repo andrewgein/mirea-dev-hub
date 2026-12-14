@@ -70,7 +70,6 @@ function isNavActive(to: string) {
           </RouterLink>
         </nav>
 
-        <NotificationBell v-if="session?.username && route.path !== '/register'" :account-key="session.username" />
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
             <Button variant="ghost" class="h-10 gap-2 px-2">
@@ -102,6 +101,9 @@ function isNavActive(to: string) {
               <RouterLink to="/admin/accounts">Управление аккаунтами</RouterLink>
             </DropdownMenuItem>
             <DropdownMenuItem as-child><RouterLink to="/transfers">Передача проектов</RouterLink></DropdownMenuItem>
+            <DropdownMenuItem as-child>
+              <NotificationBell v-if="session?.username && route.path !== '/register'" :account-key="session.username" />
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <LogoutMenuItem />
           </DropdownMenuContent>
