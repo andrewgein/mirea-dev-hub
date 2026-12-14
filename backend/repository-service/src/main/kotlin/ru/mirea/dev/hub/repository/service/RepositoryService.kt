@@ -6,6 +6,8 @@ import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
+import ru.mirea.dev.hub.contracts.ProjectEvent
+import ru.mirea.dev.hub.repository.GiteaAccountRepository
 import ru.mirea.dev.hub.client.AccessClient
 import ru.mirea.dev.hub.client.GiteaClient
 import ru.mirea.dev.hub.client.ProjectClient
@@ -21,7 +23,8 @@ class RepositoryService(
     private val giteaClient: GiteaClient,
     private val projectClient: ProjectClient,
     private val accountService: GiteaAccountService,
-    private val projectLock: ProjectLock
+    private val projectLock: ProjectLock,
+    private val accountRepository: GiteaAccountRepository
 ) {
 
     @Transactional
@@ -58,6 +61,47 @@ class RepositoryService(
         } catch (exception: DataIntegrityViolationException) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "Repository name is already in use")
         }
+    }
+
+    @Transactional
+    fun createDefault(event: ProjectEvent) {
+        projectLock.lock(event.projectId)
+        if (repository.findAllByProjectIdOrderByNameAsc(event.projectId).isNotEmpty()) {
+            return
+        }
+
+        val project = projectClient.getProject(event.projectId)
+        if (project.status == "ARCHIVED") {
+            return
+        }
+        check(!projectClient.isLocked(event.projectId))
+
+        val ownerId = UUID.fromString(project.ownerId)
+        val owner = accountRepository.findById(ownerId).orElseThrow()
+
+        val baseName = event.name
+            .lowercase(Locale.ROOT)
+            .replace(Regex("[^a-z0-9]+"), "-")
+            .trim('-')
+            .take(64)
+            .trimEnd('-')
+            .ifBlank { "project-${event.projectId}" }
+
+        val name = if (repository.existsByOwnerIdAndName(ownerId, baseName)) {
+            "project-${event.projectId}"
+        } else {
+            baseName
+        }
+
+        repository.save(
+            GitRepository(
+                id = UUID.randomUUID(),
+                projectId = event.projectId,
+                ownerId = ownerId,
+                ownerUsername = owner.giteaUsername,
+                name = name
+            )
+        )
     }
 
     @Transactional(readOnly = true)
