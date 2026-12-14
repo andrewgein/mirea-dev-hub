@@ -2,7 +2,7 @@
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
-import { ArrowUpRight, FolderKanban, Globe2, Plus, Search, UsersRound } from 'lucide-vue-next'
+import { Plus, Search } from 'lucide-vue-next'
 import { projectApi } from '@/entities/project/api'
 import { projectTypes, projectStatuses, typeLabels, statusLabels, visibilityLabels, type ProjectType, type ProjectStatus, type ProjectVisibility } from '@/entities/project/types'
 import { implementationStatusLabels, type ImplementationStatus } from '@/entities/implementation/types'
@@ -108,9 +108,9 @@ function implementationLabel(project: (typeof projects.value)[number]) {
 </script>
 
 <template>
-  <section class="space-y-7">
+  <section class="space-y-5">
     <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div class="space-y-2"><p v-if="!globalSearch" class="text-xs font-medium uppercase tracking-wide text-muted-foreground">MIREA DevHub</p><h1 class="text-2xl font-semibold tracking-tight">{{ globalSearch ? 'Поиск проектов' : ownedView ? 'Мои проекты' : 'Реестр проектов' }}</h1><p v-if="!globalSearch" class="text-sm text-muted-foreground">Студенческие разработки и статус их внедрения</p></div>
+      <div class="space-y-2"><h1 class="text-2xl font-semibold tracking-tight">{{ globalSearch ? 'Поиск проектов' : ownedView ? 'Мои проекты' : 'Реестр проектов' }}</h1></div>
       <Button v-if="!globalSearch" as-child class="gap-2"><RouterLink to="/projects/new"><Plus class="size-4" /> Новый проект</RouterLink></Button>
     </div>
     <Card><CardContent class="space-y-4 pt-5">
@@ -124,19 +124,34 @@ function implementationLabel(project: (typeof projects.value)[number]) {
       <div class="flex justify-end"><Button variant="ghost" size="sm" @click="reset">Сбросить фильтры</Button></div>
     </CardContent></Card>
     <Alert v-if="error" variant="destructive"><AlertTitle>Не удалось загрузить проекты</AlertTitle><AlertDescription>{{ error.message }} <Button variant="outline" size="sm" @click="retry">Повторить</Button></AlertDescription></Alert>
-    <div v-else-if="isLoading" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"><Skeleton v-for="i in 6" :key="i" class="h-44 w-full" /></div>
-    <div v-else-if="projects.length" class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      <Card v-for="project in projects" :key="project.id" class="transition-colors hover:border-primary/30"><CardContent class="flex h-full flex-col space-y-3 p-5">
-        <div class="flex items-center justify-between gap-3"><div class="grid size-9 place-items-center rounded-md bg-primary/10 text-primary"><FolderKanban class="size-4" /></div><Badge variant="secondary">{{ statusLabels[project.status] }}</Badge></div>
-        <RouterLink :to="`/projects/${project.id}`" class="flex items-center gap-1 font-semibold hover:text-primary">{{ project.name }}<ArrowUpRight class="size-4" /></RouterLink>
-        <p class="line-clamp-3 min-h-15 text-sm text-muted-foreground">{{ project.description || 'Описание не заполнено.' }}</p>
-        <p v-if="implementationLabel(project)" class="text-xs text-muted-foreground">Внедрение: {{ implementationLabel(project) }}</p>
-        <div class="mt-auto flex flex-wrap gap-4 border-t border-border/70 pt-3 text-xs text-muted-foreground"><span class="inline-flex items-center gap-1"><Globe2 class="size-3.5" />{{ visibilityLabel(project.visibility) }}</span><span class="inline-flex items-center gap-1"><UsersRound class="size-3.5" />{{ typeLabels[project.type] }}</span></div>
-      </CardContent></Card>
+    <div v-else-if="isLoading" class="divide-y divide-border border-y border-border" aria-busy="true">
+      <div v-for="i in 3" :key="i" class="space-y-2 py-4">
+        <Skeleton class="h-5 w-48 max-w-full" />
+        <Skeleton class="h-4 w-80 max-w-full" />
+      </div>
     </div>
-    <Card v-else><CardContent class="py-12 text-center text-muted-foreground">Проекты не найдены. Попробуйте изменить фильтры.</CardContent></Card>
-    <div v-if="!error && !isLoading" class="flex flex-wrap items-center justify-between gap-3 text-sm">
-      <span v-if="directOwned" class="text-muted-foreground">Всего: {{ ownedQuery.data.value?.page.totalElements ?? 0 }}</span>
+    <ul v-else-if="projects.length" aria-label="Проекты" class="divide-y divide-border border-y border-border">
+      <li v-for="project in projects" :key="project.id" class="min-w-0 py-4">
+        <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <RouterLink :to="`/projects/${project.id}`" class="min-w-0 break-words font-semibold text-primary hover:underline">
+            {{ project.name }}
+          </RouterLink>
+          <Badge variant="secondary" class="shrink-0">{{ statusLabels[project.status] }}</Badge>
+        </div>
+        <p v-if="project.description" class="mt-1 whitespace-pre-line break-words text-sm text-muted-foreground">{{ project.description }}</p>
+        <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+          <span>{{ typeLabels[project.type] }}</span>
+          <span aria-hidden="true">·</span>
+          <span>{{ visibilityLabel(project.visibility) }}</span>
+          <template v-if="implementationLabel(project)">
+            <span aria-hidden="true">·</span>
+            <span>Внедрение: {{ implementationLabel(project) }}</span>
+          </template>
+        </div>
+      </li>
+    </ul>
+    <p v-else class="py-8 text-sm text-muted-foreground">Проекты не найдены.</p>
+    <div v-if="!error && !isLoading && (page > 0 || hasNext)" class="flex flex-wrap items-center justify-end gap-3 text-sm">
       <div class="flex items-center gap-3"><Button variant="outline" size="sm" :disabled="page === 0 || fetching" @click="previousPage">Назад</Button><span>{{ page + 1 }}<template v-if="directOwned && totalPages"> / {{ totalPages }}</template></span><Button variant="outline" size="sm" :disabled="!hasNext || fetching" @click="nextPage">Далее</Button></div>
     </div>
     <p v-if="capped" class="text-sm text-muted-foreground">Достигнут лимит поиска. Уточните запрос или фильтры.</p>
