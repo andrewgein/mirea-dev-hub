@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import LogoutMenuItem from './LogoutMenuItem.vue'
 import NotificationBell from './NotificationBell.vue'
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { Building2, ChevronDown, FolderKanban, LogOut, UserRound } from 'lucide-vue-next'
+import { Building2, ChevronDown, FolderKanban, UserRound } from 'lucide-vue-next'
 import { useSession } from '../../entities/session/session'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -102,12 +103,7 @@ function isNavActive(to: string) {
             </DropdownMenuItem>
             <DropdownMenuItem as-child><RouterLink to="/transfers">Передача проектов</RouterLink></DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem as-child>
-              <a href="/logout">
-                <LogOut class="mr-2 size-4" aria-hidden="true" />
-                Выйти
-              </a>
-            </DropdownMenuItem>
+            <LogoutMenuItem />
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

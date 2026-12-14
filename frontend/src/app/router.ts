@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
 const routes: RouteRecordRaw[] = [
-  { path: '/', redirect: '/projects' },
+  { path: '/', component: () => import('../pages/home/HomePage.vue') },
   { path: '/register', component: () => import('../pages/register/RegisterPage.vue') },
   { path: '/projects', component: () => import('../pages/projects/ProjectCatalogPage.vue') },
   { path: '/projects/mine', component: () => import('../pages/projects/ProjectCatalogPage.vue'), meta: { mine: true } },
