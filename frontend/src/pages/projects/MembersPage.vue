@@ -45,25 +45,21 @@ function displayName(userId: string) {
   return p ? [p.lastName, p.firstName, p.middleName].filter(Boolean).join(' ') || p.username : userId
 }
 const lookup = ref('')
-const lookupMode = ref<'username' | 'id'>('username')
 const selected = ref<Profile | null>(null)
 const role = ref<ProjectRole>('DEVELOPER')
 const searching = ref(false)
 const saving = ref(false)
 const error = ref('')
 const message = ref('')
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-watch([lookup, lookupMode], () => { selected.value = null })
+watch(lookup, () => { selected.value = null })
 async function findUser() {
   if (!canManage.value || searching.value || saving.value) return
   const value = lookup.value.trim()
   if (!value) return
-  if (lookupMode.value === 'id' && !uuidPattern.test(value)) { error.value = 'Введите корректный UUID.'; return }
-  const mode = lookupMode.value
   searching.value = true; error.value = ''; message.value = ''; selected.value = null
   try {
-    const found = mode === 'id' ? await profileApi.getById(value) : await profileApi.getByUsername(value.toLowerCase())
-    if (lookup.value.trim() !== value || lookupMode.value !== mode) return
+    const found = await profileApi.getByUsername(value.toLowerCase())
+    if (lookup.value.trim() !== value) return
     if (found.id === project.value?.ownerId) { error.value = 'Владелец уже имеет полный доступ к проекту.'; return }
     selected.value = found
     role.value = members.value?.find(m => m.userId === found.id)?.role ?? 'DEVELOPER'
@@ -131,13 +127,12 @@ async function removeMember(member: ProjectMember) {
       </CardContent>
     </Card>
     <Card v-if="canManage">
-      <CardHeader><CardTitle>Добавить участника</CardTitle><CardDescription>Найдите пользователя по точному логину или UUID</CardDescription></CardHeader>
+      <CardHeader><CardTitle>Добавить участника</CardTitle><CardDescription>Найдите пользователя по точному логину</CardDescription></CardHeader>
       <CardContent class="space-y-4">
         <form class="space-y-3" @submit.prevent="findUser">
-          <Label for="member-lookup">Пользователь</Label>
+          <Label for="member-lookup">Логин пользователя</Label>
           <div class="flex flex-wrap gap-2">
-            <select v-model="lookupMode" aria-label="Способ поиска" :disabled="searching || saving" class="h-9 rounded-md border border-input bg-background px-2 text-sm"><option value="username">Логин</option><option value="id">UUID</option></select>
-            <Input id="member-lookup" v-model="lookup" :placeholder="lookupMode === 'id' ? 'UUID пользователя' : 'Имя пользователя'" :disabled="searching || saving" class="min-w-32 flex-1" required />
+            <Input id="member-lookup" v-model="lookup" placeholder="Логин пользователя" :disabled="searching || saving" class="min-w-32 flex-1" required />
             <Button type="submit" variant="outline" :disabled="searching || saving || !lookup.trim()">{{ searching ? 'Поиск…' : 'Найти' }}</Button>
           </div>
         </form>
