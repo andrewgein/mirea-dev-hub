@@ -3,7 +3,7 @@ import LogoutMenuItem from './LogoutMenuItem.vue'
 import NotificationBell from './NotificationBell.vue'
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { ChevronDown, FolderKanban, UserRound } from 'lucide-vue-next'
+import { ChevronDown, FolderKanban, UserRound, Search } from 'lucide-vue-next'
 import { useSession } from '../../entities/session/session'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -35,6 +35,12 @@ const { data: session } = useSession(
 
         <div class="flex-1" aria-hidden="true" />
 
+        <div class="flex shrink-0 items-center gap-2">
+          <Button as-child variant="ghost" size="icon" class="size-9" :class="{ 'bg-muted': route.path === '/search' }">
+            <RouterLink to="/search" aria-label="Глобальный поиск" title="Поиск проектов">
+              <Search class="size-5" aria-hidden="true" />
+            </RouterLink>
+          </Button>
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
             <Button variant="ghost" class="h-9 gap-2 px-2">
@@ -79,6 +85,7 @@ const { data: session } = useSession(
             <LogoutMenuItem />
           </DropdownMenuContent>
         </DropdownMenu>
+        </div>
       </div>
     </header>
 

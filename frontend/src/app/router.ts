@@ -5,6 +5,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/register', component: () => import('../pages/register/RegisterPage.vue') },
   { path: '/projects', component: () => import('../pages/projects/ProjectCatalogPage.vue') },
   { path: '/projects/mine', component: () => import('../pages/projects/ProjectCatalogPage.vue'), meta: { mine: true } },
+  { path: '/search', component: () => import('../pages/projects/ProjectCatalogPage.vue'), meta: { globalSearch: true } },
   { path: '/projects/new', component: () => import('../pages/projects/NewProjectPage.vue') },
   {
     path: '/projects/:id',

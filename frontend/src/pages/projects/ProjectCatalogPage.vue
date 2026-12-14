@@ -18,11 +18,12 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 const route = useRoute()
 const mine = computed(() => Boolean(route.meta.mine))
+const globalSearch = computed(() => Boolean(route.meta.globalSearch))
 const { data: session, isPending: sessionPending, error: sessionError, refetch: refetchSession } = useSession()
 const canSeeAllProjects = computed(() =>
   session.value?.roles.some(role => role === 'TEACHER' || role === 'EXPERT' || role === 'ADMIN') ?? false,
 )
-const ownedView = computed(() => mine.value || Boolean(session.value && !canSeeAllProjects.value))
+const ownedView = computed(() => !globalSearch.value && (mine.value || Boolean(session.value && !canSeeAllProjects.value)))
 const search = ref('')
 const query = ref('')
 const typeFilter = ref<ProjectType | ''>('')
@@ -43,7 +44,7 @@ onScopeDispose(() => clearTimeout(timer))
 
 // The unfiltered owned list comes from PostgreSQL, even before indexing.
 const directOwned = computed(() => ownedView.value && !search.value.trim() && !query.value && !typeFilter.value && !statusFilter.value && !implementationFilter.value && sort.value === 'RELEVANCE')
-watch([mine, ownedView, query, typeFilter, statusFilter, implementationFilter, sort, directOwned, () => session.value?.id], () => {
+watch([mine, globalSearch, ownedView, query, typeFilter, statusFilter, implementationFilter, sort, directOwned, () => session.value?.id], () => {
   page.value = 0
   offsets.value = [0]
 }, { flush: 'sync' })
@@ -59,7 +60,7 @@ const params = computed<SearchParams>(() => ({
   limit: size,
 }))
 const searchQuery = useQuery({
-  queryKey: computed(() => ['projects', 'search', params.value]),
+  queryKey: computed(() => ['projects', 'search', session.value?.id, params.value]),
   queryFn: () => searchApi.searchProjects(params.value),
   enabled: computed(() => !directOwned.value && !sessionPending.value && (!ownedView.value || Boolean(session.value?.id)) && search.value.trim().slice(0, 255) === query.value),
   staleTime: 0,
@@ -109,8 +110,8 @@ function implementationLabel(project: (typeof projects.value)[number]) {
 <template>
   <section class="space-y-7">
     <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div class="space-y-2"><p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">MIREA DevHub</p><h1 class="text-2xl font-semibold tracking-tight">{{ ownedView ? 'Мои проекты' : 'Реестр проектов' }}</h1><p class="text-sm text-muted-foreground">Студенческие разработки и статус их внедрения</p></div>
-      <Button as-child class="gap-2"><RouterLink to="/projects/new"><Plus class="size-4" /> Новый проект</RouterLink></Button>
+      <div class="space-y-2"><p v-if="!globalSearch" class="text-xs font-medium uppercase tracking-wide text-muted-foreground">MIREA DevHub</p><h1 class="text-2xl font-semibold tracking-tight">{{ globalSearch ? 'Поиск проектов' : ownedView ? 'Мои проекты' : 'Реестр проектов' }}</h1><p v-if="!globalSearch" class="text-sm text-muted-foreground">Студенческие разработки и статус их внедрения</p></div>
+      <Button v-if="!globalSearch" as-child class="gap-2"><RouterLink to="/projects/new"><Plus class="size-4" /> Новый проект</RouterLink></Button>
     </div>
     <Card><CardContent class="space-y-4 pt-5">
       <div class="relative"><Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input v-model="search" maxlength="255" class="pl-9" aria-label="Поиск проектов" placeholder="Название или описание проекта" /></div>
