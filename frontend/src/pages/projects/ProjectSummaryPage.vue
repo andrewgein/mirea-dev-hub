@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import RepositoryBrowser from '@/widgets/repository-browser/RepositoryBrowser.vue'
-import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { usePermissions } from '@/entities/access/access'
 import { repositoryApi } from '@/entities/repository/api'
 import { repositoryStatusLabels, type CreatePullRequestRequest } from '@/entities/repository/types'
@@ -62,10 +62,46 @@ const error = ref('')
 const message = ref('')
 const busy = ref(false)
 const copied = ref(false)
-const prForm = ref<CreatePullRequestRequest>({ title: '', body: '', head: '', base: 'main' })
-const validPr = computed(() => !!prForm.value.title.trim() && !!prForm.value.head.trim() && !!prForm.value.base.trim() && prForm.value.head.trim() !== prForm.value.base.trim() && !prForm.value.head.includes(':'))
+const prForm = ref<CreatePullRequestRequest>({ title: '', body: '', head: '', base: '' })
+// PR branch selectors
+const prBranchesEnabled = computed(() => ready.value && canWrite.value && tab.value === 'pulls')
+const prBrowser = useQuery({
+  queryKey: computed(() => ['repository', selectedId.value, 'browser']),
+  queryFn: () => repositoryApi.getBrowser(selectedId.value),
+  enabled: prBranchesEnabled, retry: false, staleTime: 15_000,
+})
+const { data: prInfo, isPending: prInfoPending, error: prInfoError } = prBrowser
+const prBranches = useInfiniteQuery({
+  queryKey: computed(() => ['repository', selectedId.value, 'browser-branches']),
+  queryFn: ({ pageParam }) => repositoryApi.getBranches(selectedId.value, pageParam),
+  initialPageParam: 1,
+  getNextPageParam: (lastPage, _pages, lastPageParam) => lastPage.length >= 20 ? lastPageParam + 1 : undefined,
+  enabled: computed(() => prBranchesEnabled.value && !!prInfo.value && !prInfo.value.empty),
+  retry: false, staleTime: 15_000,
+})
+const { data: prBranchPages, isPending: prBranchesPending, error: prBranchesError,
+  hasNextPage: prHasNextPage, isFetchingNextPage: prFetchingMore } = prBranches
+const prDefaultBranch = computed(() => prInfo.value && !prInfo.value.empty ? prInfo.value.defaultBranch ?? '' : '')
+const prBranchNames = computed(() => [...new Set([
+  prDefaultBranch.value,
+  ...(prBranchPages.value?.pages.flat().map(branch => branch.name) ?? []),
+].filter(Boolean))])
+const prBranchFieldsDisabled = computed(() => busy.value || prInfoPending.value || !!prInfoError.value ||
+  !!prInfo.value?.empty || (prBranchesPending.value && !prBranchNames.value.length))
+const validPr = computed(() => !prBranchFieldsDisabled.value && !!prForm.value.title.trim() &&
+  prBranchNames.value.includes(prForm.value.head) && prBranchNames.value.includes(prForm.value.base) &&
+  prForm.value.head !== prForm.value.base && !prForm.value.head.includes(':'))
 
-watch(selectedId, () => { page.value = 1; number.value = null; showDiff.value = false; copied.value = false; prForm.value = { title: '', body: '', head: '', base: 'main' } })
+watch(selectedId, () => { page.value = 1; number.value = null; showDiff.value = false; copied.value = false; prForm.value = { title: '', body: '', head: '', base: '' } })
+watch([selectedId, prBranchNames, prDefaultBranch, prBranchesEnabled], () => {
+  if (!prBranchesEnabled.value) return
+  const names = prBranchNames.value
+  if (!names.includes(prForm.value.head)) prForm.value.head = ''
+  if (!names.includes(prForm.value.base)) {
+    prForm.value.base = prDefaultBranch.value || ''
+  }
+  if (prForm.value.head === prForm.value.base) prForm.value.head = ''
+}, { immediate: true })
 function openRepository(event: Event) {
   const id = (event.target as HTMLSelectElement).value
   if (!repositories.value?.some(item => item.id === id)) return
@@ -122,7 +158,7 @@ async function createPull() {
   try {
     const result = await repositoryApi.createPullRequest(id, { title: prForm.value.title.trim(), body: prForm.value.body.trim(), head: prForm.value.head.trim(), base: prForm.value.base.trim() })
     await client.invalidateQueries({ queryKey: ['repository', id] })
-    if (id === selectedId.value) { prForm.value = { title: '', body: '', head: '', base: 'main' }; page.value = 1; openPull(result.number); message.value = 'Pull Request создан.' }
+    if (id === selectedId.value) { prForm.value = { title: '', body: '', head: '', base: prDefaultBranch.value }; page.value = 1; openPull(result.number); message.value = 'Pull Request создан.' }
   } catch (err) { if (id === selectedId.value) error.value = describe(err) }
   finally { busy.value = false }
 }
@@ -236,8 +272,28 @@ async function mergePull() {
               <div class="space-y-1"><Label for="pr-title">Название</Label><Input id="pr-title" v-model="prForm.title" required maxlength="255" :disabled="busy" /></div>
               <div class="space-y-1"><Label for="pr-body">Описание</Label><Textarea id="pr-body" v-model="prForm.body" maxlength="10000" :disabled="busy" /></div>
               <div class="grid gap-3 sm:grid-cols-2">
-                <div class="space-y-1"><Label for="pr-head">Исходная ветка</Label><Input id="pr-head" v-model="prForm.head" required maxlength="255" placeholder="feature/example" :disabled="busy" /></div>
-                <div class="space-y-1"><Label for="pr-base">Целевая ветка</Label><Input id="pr-base" v-model="prForm.base" required maxlength="255" :disabled="busy" /></div>
+                <div class="min-w-0 space-y-1">
+                  <Label for="pr-head">Исходная ветка</Label>
+                  <select id="pr-head" v-model="prForm.head" required :disabled="prBranchFieldsDisabled" class="h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm disabled:opacity-50">
+                    <option value="" disabled>Выберите ветку</option>
+                    <option v-for="branch in prBranchNames" :key="branch" :value="branch" :disabled="branch === prForm.base">{{ branch }}</option>
+                  </select>
+                </div>
+                <div class="min-w-0 space-y-1">
+                  <Label for="pr-base">Целевая ветка</Label>
+                  <select id="pr-base" v-model="prForm.base" required :disabled="prBranchFieldsDisabled" class="h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm disabled:opacity-50">
+                    <option value="" disabled>Выберите ветку</option>
+                    <option v-for="branch in prBranchNames" :key="branch" :value="branch" :disabled="branch === prForm.head">{{ branch }}</option>
+                  </select>
+                </div>
+              </div>
+              <p v-if="prInfoPending || (prInfo && !prInfo.empty && prBranchesPending)" class="text-xs text-muted-foreground">Загрузка веток…</p>
+              <p v-else-if="prInfoError" class="text-xs text-destructive">Не удалось загрузить репозиторий. <button type="button" class="underline" :disabled="busy" @click="prBrowser.refetch()">Повторить</button></p>
+              <p v-else-if="prInfo?.empty" class="text-xs text-muted-foreground">В репозитории пока нет веток.</p>
+              <p v-else-if="prBranchesError" class="text-xs text-destructive">Не удалось загрузить все ветки. <button type="button" class="underline" :disabled="busy" @click="prBranches.refetch()">Повторить</button></p>
+              <p v-else-if="!prHasNextPage && prBranchNames.length < 2" class="text-xs text-muted-foreground">Для Pull Request нужны две разные ветки.</p>
+              <div v-if="prHasNextPage" class="flex">
+                <button type="button" class="text-xs text-primary hover:underline disabled:opacity-50" :disabled="busy || prFetchingMore" @click="prBranches.fetchNextPage()">{{ prFetchingMore ? 'Загрузка…' : 'Ещё ветки' }}</button>
               </div>
               <Button type="submit" :disabled="busy || !validPr">Создать Pull Request</Button>
             </form>
