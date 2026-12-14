@@ -177,7 +177,7 @@ async function mergePull() {
                     <Button variant="outline" size="sm" @click="copyClone">{{ copied ? 'Скопировано' : 'Копировать' }}</Button>
                   </div>
                   <code class="block break-all text-xs">git clone {{ current.cloneUrl }}</code>
-                  <RouterLink class="text-sm text-primary hover:underline" to="/settings/git">Пароль Git</RouterLink>
+                  <RouterLink class="text-sm text-primary hover:underline" to="/profile?tab=git">Настроить доступ к Git</RouterLink>
                 </div>
               </details>
             </template>

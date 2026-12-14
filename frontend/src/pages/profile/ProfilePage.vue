@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import GitAccessSettings from './GitAccessSettings.vue'
 import { ApiError } from '@/shared/api/client'
 import { profileApi } from '@/entities/profile/api'
 import type { Profile } from '@/entities/profile/types'
@@ -11,6 +13,8 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Skeleton } from '@/components/ui/skeleton'
 
+const route = useRoute()
+const gitTab = computed(() => route.query.tab === 'git')
 const profile = ref<Profile | null>(null)
 const form = reactive({ firstName: '', lastName: '', middleName: '', bio: '' })
 const loading = ref(false)
@@ -110,11 +114,13 @@ onMounted(loadProfile)
 
 <template>
   <section class="space-y-6">
-    <div>
-      <h1 class="text-2xl font-semibold tracking-tight">Профиль</h1>
-      <p class="mt-2 text-muted-foreground">Личные данные и поиск пользователей</p>
-    </div>
-
+    <h1 class="text-2xl font-semibold tracking-tight">Профиль</h1>
+    <nav class="flex gap-5 border-b border-border text-sm" aria-label="Настройки профиля">
+      <RouterLink :to="{ path: '/profile' }" class="-mb-px border-b-2 px-1 pb-3 font-medium" :class="!gitTab ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'" :aria-current="!gitTab ? 'page' : undefined">Личные данные</RouterLink>
+      <RouterLink :to="{ path: '/profile', query: { tab: 'git' } }" class="-mb-px border-b-2 px-1 pb-3 font-medium" :class="gitTab ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'" :aria-current="gitTab ? 'page' : undefined">Доступ к Git</RouterLink>
+    </nav>
+    <GitAccessSettings v-if="gitTab" />
+    <template v-else>
     <Card>
       <CardHeader>
         <CardTitle>Ваш профиль</CardTitle>
@@ -198,5 +204,6 @@ onMounted(loadProfile)
         </div>
       </CardContent>
     </Card>
+    </template>
   </section>
 </template>

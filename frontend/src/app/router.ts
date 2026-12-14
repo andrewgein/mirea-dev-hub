@@ -22,7 +22,6 @@ const routes: RouteRecordRaw[] = [
   { path: '/notifications', component: () => import('../pages/notifications/NotificationsPage.vue') },
   { path: '/profile', component: () => import('../pages/profile/ProfilePage.vue') },
   { path: '/transfers', component: () => import('../pages/transfers/TransfersPage.vue') },
-  { path: '/settings/git', component: () => import('../pages/profile/GitSettingsPage.vue') },
   { path: '/admin/accounts', component: () => import('../pages/admin/AccountsPage.vue') },
   { path: '/:pathMatch(.*)*', component: () => import('../pages/not-found/NotFoundPage.vue') },
 ]

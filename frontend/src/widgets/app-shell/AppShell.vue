@@ -68,12 +68,6 @@ const { data: session } = useSession(
                 Мои проекты
               </RouterLink>
             </DropdownMenuItem>
-            <DropdownMenuItem as-child>
-              <RouterLink to="/settings/git">
-                <FolderKanban class="mr-2 size-4" aria-hidden="true" />
-                Пароль Git
-              </RouterLink>
-            </DropdownMenuItem>
             <DropdownMenuItem v-if="session?.roles.includes('ADMIN')" as-child>
               <RouterLink to="/admin/accounts">Управление аккаунтами</RouterLink>
             </DropdownMenuItem>
