@@ -56,6 +56,12 @@ const { data: session } = useSession(
                 Профиль
               </RouterLink>
             </DropdownMenuItem>
+            <DropdownMenuItem v-if="session?.username" as-child>
+              <RouterLink to="/projects/mine">
+                <FolderKanban class="mr-2 size-4" aria-hidden="true" />
+                Мои проекты
+              </RouterLink>
+            </DropdownMenuItem>
             <DropdownMenuItem as-child>
               <RouterLink to="/settings/git">
                 <FolderKanban class="mr-2 size-4" aria-hidden="true" />

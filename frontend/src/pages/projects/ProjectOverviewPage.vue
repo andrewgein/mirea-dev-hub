@@ -3,7 +3,7 @@ import TransferProjectLink from './TransferProjectLink.vue'
 import { computed } from 'vue'
 import ImplementationStatusCard from './ImplementationStatusCard.vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
-import { ArrowLeft, Building2, GitPullRequest, Settings2, UsersRound } from 'lucide-vue-next'
+import { Building2, GitPullRequest, Settings2, UsersRound } from 'lucide-vue-next'
 import { useProject } from '@/entities/project/project'
 import { usePermissions } from '@/entities/access/access'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -37,7 +37,6 @@ const showProjectSidebar = computed(() => activeTab.value === '' &&
     <div v-if="isLoading" class="space-y-4"><Skeleton class="h-5 w-48" /><Skeleton class="h-24 w-full" /><Skeleton class="h-12 w-full" /></div>
     <Alert v-else-if="error" variant="destructive"><AlertTitle>Не удалось загрузить проект</AlertTitle><AlertDescription>{{ error.message }}</AlertDescription></Alert>
     <template v-else-if="project">
-      <RouterLink class="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground" to="/projects"><ArrowLeft class="size-4" /> К реестру проектов</RouterLink>
       <Tabs :model-value="activeTab" class="w-full"><TabsList variant="line" class="w-full justify-start overflow-x-auto"><TabsTrigger v-for="tab in visibleTabs" :key="tab.suffix" :value="tab.suffix" as-child class="shrink-0"><RouterLink :to="tab.suffix ? `/projects/${id}/${tab.suffix}` : `/projects/${id}`"><component :is="tab.icon" class="mr-2 size-4" />{{ tab.label }}</RouterLink></TabsTrigger></TabsList></Tabs>
       <div class="space-y-1">
         <h1 class="text-2xl font-semibold tracking-tight">{{ project.name }}</h1>
