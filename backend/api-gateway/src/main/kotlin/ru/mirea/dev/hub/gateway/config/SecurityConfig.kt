@@ -14,14 +14,12 @@ import org.springframework.security.oauth2.client.web.server.ServerOAuth2Authori
 import org.springframework.security.web.server.SecurityWebFilterChain
 import org.springframework.security.web.server.authentication.HttpStatusServerEntryPoint
 import org.springframework.security.web.server.authentication.RedirectServerAuthenticationSuccessHandler
-import org.springframework.security.web.server.authentication.logout.DelegatingServerLogoutHandler
 import org.springframework.security.web.server.authentication.logout.SecurityContextServerLogoutHandler
-import org.springframework.security.web.server.authentication.logout.ServerLogoutHandler
 import ru.mirea.dev.hub.gateway.service.SessionTokenService
-import org.springframework.security.web.server.authentication.logout.WebSessionServerLogoutHandler
 import org.springframework.security.web.server.context.WebSessionServerSecurityContextRepository
 import org.springframework.security.web.server.csrf.WebSessionServerCsrfTokenRepository
 import org.springframework.security.web.server.savedrequest.NoOpServerRequestCache
+import reactor.core.publisher.Mono
 
 @Configuration
 @EnableWebFluxSecurity
@@ -52,12 +50,9 @@ class SecurityConfig(
                 setPostLogoutRedirectUri("${publicOrigin.trimEnd('/')}/")
             }
 
-        val logoutHandler =
-            DelegatingServerLogoutHandler(
-                ServerLogoutHandler { exchange, _ -> sessionTokenService.clearSession(exchange.exchange) },
-                SecurityContextServerLogoutHandler(),
-                WebSessionServerLogoutHandler()
-            )
+        val logoutHandler = SecurityContextServerLogoutHandler().apply {
+            setSecurityContextRepository(securityContextRepository)
+        }
 
         return http.securityContextRepository(securityContextRepository)
             .csrf {
@@ -82,7 +77,11 @@ class SecurityConfig(
             .logout {
                 it.logoutUrl("/logout")
                 it.logoutHandler(logoutHandler)
-                it.logoutSuccessHandler(logoutSuccessHandler)
+                it.logoutSuccessHandler { exchange, authentication ->
+                    // CSRF and security context handlers have already finished.
+                    sessionTokenService.clearSession(exchange.exchange)
+                        .then(Mono.defer { logoutSuccessHandler.onLogoutSuccess(exchange, authentication) })
+                }
             }
             .build()
     }
