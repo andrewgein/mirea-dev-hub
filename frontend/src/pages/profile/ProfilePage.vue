@@ -111,7 +111,7 @@ onMounted(loadProfile)
 <template>
   <section class="space-y-6">
     <div>
-      <h1 class="text-3xl font-semibold tracking-tight">Профиль</h1>
+      <h1 class="text-2xl font-semibold tracking-tight">Профиль</h1>
       <p class="mt-2 text-muted-foreground">Личные данные и поиск пользователей</p>
     </div>
 

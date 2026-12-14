@@ -77,7 +77,7 @@ async function saveRoles() {
 <template>
   <section class="space-y-6">
     <div>
-      <h1 class="text-3xl font-semibold tracking-tight">Управление аккаунтами</h1>
+      <h1 class="text-2xl font-semibold tracking-tight">Управление аккаунтами</h1>
       <p class="mt-2 text-muted-foreground">Поиск пользователей и назначение ролей</p>
     </div>
     <p v-if="sessionPending" class="text-muted-foreground">Загрузка…</p>

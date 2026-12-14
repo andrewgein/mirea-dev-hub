@@ -69,7 +69,7 @@ function dismissCredentials() {
 <template>
   <section class="space-y-6">
     <div>
-      <h1 class="text-3xl font-semibold tracking-tight">
+      <h1       class="text-2xl font-semibold tracking-tight">
         Пароль Git
       </h1>
       <p class="mt-2 text-muted-foreground">

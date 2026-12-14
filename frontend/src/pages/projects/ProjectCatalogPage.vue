@@ -107,12 +107,12 @@ function implementationLabel(project: (typeof projects.value)[number]) {
 </script>
 
 <template>
-  <section class="space-y-6">
+  <section class="space-y-7">
     <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div class="space-y-2"><p class="text-sm font-medium text-primary">MIREA DevHub</p><h1 class="text-3xl font-semibold tracking-tight">{{ ownedView ? 'Мои проекты' : 'Реестр проектов' }}</h1><p class="text-muted-foreground">Студенческие разработки и статус их внедрения</p></div>
+      <div class="space-y-2"><p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">MIREA DevHub</p><h1 class="text-2xl font-semibold tracking-tight">{{ ownedView ? 'Мои проекты' : 'Реестр проектов' }}</h1><p class="text-sm text-muted-foreground">Студенческие разработки и статус их внедрения</p></div>
       <Button as-child class="gap-2"><RouterLink to="/projects/new"><Plus class="size-4" /> Новый проект</RouterLink></Button>
     </div>
-    <Card><CardContent class="space-y-4 pt-6">
+    <Card><CardContent class="space-y-4 pt-5">
       <div class="relative"><Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input v-model="search" maxlength="255" class="pl-9" aria-label="Поиск проектов" placeholder="Название или описание проекта" /></div>
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <select v-model="typeFilter" aria-label="Тип проекта" class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="">Все типы</option><option v-for="item in projectTypes" :key="item" :value="item">{{ typeLabels[item] }}</option></select>
@@ -124,13 +124,13 @@ function implementationLabel(project: (typeof projects.value)[number]) {
     </CardContent></Card>
     <Alert v-if="error" variant="destructive"><AlertTitle>Не удалось загрузить проекты</AlertTitle><AlertDescription>{{ error.message }} <Button variant="outline" size="sm" @click="retry">Повторить</Button></AlertDescription></Alert>
     <div v-else-if="isLoading" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"><Skeleton v-for="i in 6" :key="i" class="h-44 w-full" /></div>
-    <div v-else-if="projects.length" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-      <Card v-for="project in projects" :key="project.id" class="transition-all hover:-translate-y-0.5 hover:shadow-md"><CardContent class="flex h-full flex-col space-y-3 p-5">
-        <div class="flex items-center justify-between gap-3"><div class="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><FolderKanban class="size-5" /></div><Badge variant="secondary">{{ statusLabels[project.status] }}</Badge></div>
+    <div v-else-if="projects.length" class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <Card v-for="project in projects" :key="project.id" class="transition-colors hover:border-primary/30"><CardContent class="flex h-full flex-col space-y-3 p-5">
+        <div class="flex items-center justify-between gap-3"><div class="grid size-9 place-items-center rounded-md bg-primary/10 text-primary"><FolderKanban class="size-4" /></div><Badge variant="secondary">{{ statusLabels[project.status] }}</Badge></div>
         <RouterLink :to="`/projects/${project.id}`" class="flex items-center gap-1 font-semibold hover:text-primary">{{ project.name }}<ArrowUpRight class="size-4" /></RouterLink>
         <p class="line-clamp-3 min-h-15 text-sm text-muted-foreground">{{ project.description || 'Описание не заполнено.' }}</p>
         <p v-if="implementationLabel(project)" class="text-xs text-muted-foreground">Внедрение: {{ implementationLabel(project) }}</p>
-        <div class="mt-auto flex flex-wrap gap-4 border-t pt-3 text-xs text-muted-foreground"><span class="inline-flex items-center gap-1"><Globe2 class="size-3.5" />{{ visibilityLabel(project.visibility) }}</span><span class="inline-flex items-center gap-1"><UsersRound class="size-3.5" />{{ typeLabels[project.type] }}</span></div>
+        <div class="mt-auto flex flex-wrap gap-4 border-t border-border/70 pt-3 text-xs text-muted-foreground"><span class="inline-flex items-center gap-1"><Globe2 class="size-3.5" />{{ visibilityLabel(project.visibility) }}</span><span class="inline-flex items-center gap-1"><UsersRound class="size-3.5" />{{ typeLabels[project.type] }}</span></div>
       </CardContent></Card>
     </div>
     <Card v-else><CardContent class="py-12 text-center text-muted-foreground">Проекты не найдены. Попробуйте изменить фильтры.</CardContent></Card>

@@ -72,7 +72,7 @@ function formatDate(value: string) {
   <section class="mx-auto max-w-4xl space-y-6">
     <div class="flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h1 class="text-3xl font-semibold tracking-tight">Уведомления</h1>
+        <h1 class="text-2xl font-semibold tracking-tight">Уведомления</h1>
         <p class="mt-2 text-muted-foreground">
           События проектов и изменения, которые вас касаются.
         </p>
@@ -114,8 +114,8 @@ function formatDate(value: string) {
         <template v-else>
           <article
             v-for="item in data.content" :key="item.id"
-            class="flex items-start gap-3 rounded-lg border p-4"
-            :class="{ 'border-primary/30 bg-primary/5': item.readAt === null }"
+            class="flex items-start gap-3 rounded-lg border border-border/80 p-4"
+            :class="{ 'bg-primary/5': item.readAt === null }"
           >
             <div class="mt-1.5 size-2 shrink-0 rounded-full" :class="item.readAt === null ? 'bg-primary' : 'bg-muted-foreground/30'" />
             <div class="min-w-0 flex-1 space-y-2">

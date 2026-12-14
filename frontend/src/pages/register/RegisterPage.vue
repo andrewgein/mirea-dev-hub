@@ -39,7 +39,7 @@ async function register() {
   <section class="grid min-h-[calc(100vh-9rem)] place-items-center py-8">
     <Card class="w-full max-w-md">
       <CardHeader class="space-y-4 text-center">
-        <div class="mx-auto grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary">
+        <div class="mx-auto grid size-12 place-items-center rounded-lg bg-primary/10 text-primary">
           <UserRoundPlus class="size-6" aria-hidden="true" />
         </div>
         <div class="space-y-1.5">

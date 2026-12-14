@@ -123,7 +123,7 @@ async function decide(decision: TransferDecision) {
 
 <template>
   <section class="space-y-6">
-    <div><h1 class="text-3xl font-semibold tracking-tight">Передача проектов</h1><p class="mt-2 text-muted-foreground">Заявки на продолжение студенческих разработок</p></div>
+    <div><h1 class="text-2xl font-semibold tracking-tight">Передача проектов</h1><p class="mt-2 text-sm text-muted-foreground">Заявки на продолжение студенческих разработок</p></div>
     <Alert v-if="actionError" variant="destructive"><AlertTitle>Ошибка</AlertTitle><AlertDescription>{{ actionError }}</AlertDescription></Alert>
     <Alert v-if="message"><AlertDescription>{{ message }}</AlertDescription></Alert>
     <Card v-if="isStudent">

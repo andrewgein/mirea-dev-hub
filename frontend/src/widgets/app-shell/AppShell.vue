@@ -24,11 +24,11 @@ const { data: session } = useSession(
 
 <template>
   <div class="min-h-screen bg-background">
-    <header class="sticky top-0 z-40 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
-      <div class="mx-auto flex h-16 max-w-7xl items-center gap-8 px-4 sm:px-6 lg:px-8">
+    <header class="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+      <div class="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6 lg:px-8">
         <RouterLink class="flex shrink-0 items-center gap-2.5 font-semibold tracking-tight" to="/projects">
-          <span class="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground">
-            <FolderKanban class="size-5" aria-hidden="true" />
+          <span class="grid size-8 place-items-center rounded-md bg-primary text-primary-foreground">
+            <FolderKanban class="size-4" aria-hidden="true" />
           </span>
           <span>DevHub</span>
         </RouterLink>
@@ -37,8 +37,8 @@ const { data: session } = useSession(
 
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
-            <Button variant="ghost" class="h-10 gap-2 px-2">
-              <Avatar class="size-8">
+            <Button variant="ghost" class="h-9 gap-2 px-2">
+              <Avatar class="size-7">
                 <AvatarFallback>
                   {{ session?.username?.slice(0, 1).toUpperCase() ?? 'П' }}
                 </AvatarFallback>
@@ -76,7 +76,7 @@ const { data: session } = useSession(
       </div>
     </header>
 
-    <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <main class="mx-auto max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
       <slot />
     </main>
   </div>
