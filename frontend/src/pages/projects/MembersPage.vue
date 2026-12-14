@@ -142,7 +142,6 @@ async function removeMember(member: ProjectMember) {
           <select id="member-role" v-model="role" :disabled="saving" class="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"><option v-for="item in projectRoles" :key="item" :value="item">{{ roleLabels[item] }}</option></select>
           <Button type="submit" :disabled="saving">{{ saving ? 'Сохранение…' : 'Назначить роль' }}</Button>
         </form>
-        <p class="text-xs text-muted-foreground">Наблюдатель — чтение; разработчик — также запись в Git; сопровождающий — также редактирование проекта и управление репозиториями.</p>
       </CardContent>
     </Card>
     <Alert v-if="error" variant="destructive"><AlertTitle>Ошибка</AlertTitle><AlertDescription>{{ error }}</AlertDescription></Alert>

@@ -7,7 +7,7 @@ import { notificationApi } from '@/entities/notification/api'
 import { useUnreadCount } from '@/entities/notification/notification'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 
@@ -87,7 +87,6 @@ function formatDate(value: string) {
           <Bell class="size-5" /> Входящие
           <Badge v-if="countData && !countError" variant="secondary">{{ countData.count }} непрочитанных</Badge>
         </CardTitle>
-        <CardDescription>Уведомления обновляются автоматически каждые 15 секунд.</CardDescription>
       </CardHeader>
       <CardContent class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">

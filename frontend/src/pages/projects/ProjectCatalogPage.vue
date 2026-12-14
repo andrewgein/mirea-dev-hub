@@ -120,7 +120,7 @@ function implementationLabel(project: (typeof projects.value)[number]) {
         <select v-model="implementationFilter" aria-label="Стадия внедрения" class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="">Все стадии внедрения</option><option v-for="item in implementationStatuses" :key="item" :value="item">{{ implementationStatusLabels[item] }}</option></select>
         <select v-model="sort" aria-label="Сортировка" class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"><option v-for="item in sorts" :key="item" :value="item">{{ searchSortLabels[item] }}</option></select>
       </div>
-      <div class="flex flex-wrap items-center justify-between gap-2"><p class="text-xs text-muted-foreground">{{ directOwned ? 'Все ваши проекты, включая ещё не проиндексированные.' : 'Поиск по названию и описанию. Новые изменения могут появляться с задержкой.' }}</p><Button variant="ghost" size="sm" @click="reset">Сбросить фильтры</Button></div>
+      <div class="flex justify-end"><Button variant="ghost" size="sm" @click="reset">Сбросить фильтры</Button></div>
     </CardContent></Card>
     <Alert v-if="error" variant="destructive"><AlertTitle>Не удалось загрузить проекты</AlertTitle><AlertDescription>{{ error.message }} <Button variant="outline" size="sm" @click="retry">Повторить</Button></AlertDescription></Alert>
     <div v-else-if="isLoading" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"><Skeleton v-for="i in 6" :key="i" class="h-44 w-full" /></div>
@@ -135,7 +135,7 @@ function implementationLabel(project: (typeof projects.value)[number]) {
     </div>
     <Card v-else><CardContent class="py-12 text-center text-muted-foreground">Проекты не найдены. Попробуйте изменить фильтры.</CardContent></Card>
     <div v-if="!error && !isLoading" class="flex flex-wrap items-center justify-between gap-3 text-sm">
-      <span class="text-muted-foreground">{{ directOwned ? `Всего: ${ownedQuery.data.value?.page.totalElements ?? 0}` : `На странице: ${projects.length}` }}</span>
+      <span v-if="directOwned" class="text-muted-foreground">Всего: {{ ownedQuery.data.value?.page.totalElements ?? 0 }}</span>
       <div class="flex items-center gap-3"><Button variant="outline" size="sm" :disabled="page === 0 || fetching" @click="previousPage">Назад</Button><span>{{ page + 1 }}<template v-if="directOwned && totalPages"> / {{ totalPages }}</template></span><Button variant="outline" size="sm" :disabled="!hasNext || fetching" @click="nextPage">Далее</Button></div>
     </div>
     <p v-if="capped" class="text-sm text-muted-foreground">Достигнут лимит поиска. Уточните запрос или фильтры.</p>
