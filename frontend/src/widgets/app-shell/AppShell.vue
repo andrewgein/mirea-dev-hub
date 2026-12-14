@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import NotificationBell from './NotificationBell.vue'
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { Building2, ChevronDown, FolderKanban, LogOut, UserRound } from 'lucide-vue-next'
@@ -68,6 +69,7 @@ function isNavActive(to: string) {
           </RouterLink>
         </nav>
 
+        <NotificationBell v-if="session?.username && route.path !== '/register'" :account-key="session.username" />
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
             <Button variant="ghost" class="h-10 gap-2 px-2">

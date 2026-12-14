@@ -19,6 +19,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'settings', component: () => import('../pages/projects/ProjectSettingsPage.vue') },
     ],
   },
+  { path: '/notifications', component: () => import('../pages/notifications/NotificationsPage.vue') },
   { path: '/profile', component: () => import('../pages/profile/ProfilePage.vue') },
   { path: '/transfers', component: () => import('../pages/transfers/TransfersPage.vue') },
   { path: '/settings/git', component: () => import('../pages/profile/GitSettingsPage.vue') },
