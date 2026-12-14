@@ -79,36 +79,6 @@ function resetForm() {
   message.value = ''
 }
 
-const searchMode = ref<'username' | 'id'>('username')
-const search = ref('')
-const found = ref<Profile | null>(null)
-const searching = ref(false)
-const searchError = ref('')
-
-async function findProfile() {
-  if (searching.value) return
-  const value = search.value.trim()
-  found.value = null
-  searchError.value = ''
-  if (!value) return
-  if (searchMode.value === 'id' && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) {
-    searchError.value = 'Введите корректный UUID.'
-    return
-  }
-  searching.value = true
-  try {
-    found.value = searchMode.value === 'id'
-      ? await profileApi.getById(value)
-      : await profileApi.getByUsername(value.toLowerCase())
-  } catch (err) {
-    searchError.value = err instanceof ApiError && err.status === 404
-      ? 'Пользователь не найден.'
-      : err instanceof Error ? err.message : 'Не удалось найти пользователя'
-  } finally {
-    searching.value = false
-  }
-}
-
 onMounted(loadProfile)
 </script>
 
@@ -143,7 +113,6 @@ onMounted(loadProfile)
           <div class="space-y-2">
             <Label for="profile-username">Имя пользователя</Label>
             <Input id="profile-username" :model-value="profile.username" readonly />
-            <p class="break-all text-xs text-muted-foreground">UUID: {{ profile.id }}</p>
           </div>
           <div class="grid gap-4 sm:grid-cols-2">
             <div class="space-y-2">
@@ -173,37 +142,6 @@ onMounted(loadProfile)
       </CardContent>
     </Card>
 
-    <Card>
-      <CardHeader>
-        <CardTitle>Поиск пользователя</CardTitle>
-        <CardDescription>По точному имени пользователя или UUID</CardDescription>
-      </CardHeader>
-      <CardContent class="space-y-4">
-        <form class="flex flex-wrap items-end gap-3" @submit.prevent="findProfile">
-          <div class="space-y-2">
-            <Label for="profile-search-mode">Поиск по</Label>
-            <select id="profile-search-mode" v-model="searchMode" :disabled="searching" class="h-9 rounded-md border border-input bg-background px-3 text-sm">
-              <option value="username">Логину</option>
-              <option value="id">UUID</option>
-            </select>
-          </div>
-          <div class="min-w-48 flex-1 space-y-2">
-            <Label for="profile-search">{{ searchMode === 'id' ? 'UUID пользователя' : 'Имя пользователя' }}</Label>
-            <Input id="profile-search" v-model="search" :disabled="searching" required />
-          </div>
-          <Button type="submit" :disabled="searching || !search.trim()">{{ searching ? 'Поиск…' : 'Найти' }}</Button>
-        </form>
-        <Alert v-if="searchError" variant="destructive">
-          <AlertDescription>{{ searchError }}</AlertDescription>
-        </Alert>
-        <div v-if="found" class="space-y-2 rounded-lg border p-4">
-          <p class="font-medium">{{ [found.lastName, found.firstName, found.middleName].filter(Boolean).join(' ') || found.username }}</p>
-          <p class="text-sm text-muted-foreground">@{{ found.username }}</p>
-          <p class="break-all text-xs text-muted-foreground">UUID: {{ found.id }}</p>
-          <p v-if="found.bio" class="whitespace-pre-wrap break-words text-sm">{{ found.bio }}</p>
-        </div>
-      </CardContent>
-    </Card>
     </template>
   </section>
 </template>
