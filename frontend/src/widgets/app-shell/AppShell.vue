@@ -3,7 +3,7 @@ import LogoutMenuItem from './LogoutMenuItem.vue'
 import NotificationBell from './NotificationBell.vue'
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { Building2, ChevronDown, FolderKanban, UserRound } from 'lucide-vue-next'
+import { ChevronDown, FolderKanban, UserRound } from 'lucide-vue-next'
 import { useSession } from '../../entities/session/session'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -22,7 +22,6 @@ const { data: session } = useSession(
 
 const navItems = [
   { label: 'Реестр проектов', to: '/projects', icon: FolderKanban },
-  { label: 'Подразделения', to: '/organization', icon: Building2 },
 ]
 
 function isNavActive(to: string) {
