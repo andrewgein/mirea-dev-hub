@@ -1,12 +1,214 @@
 <script setup lang="ts">
-import { ListChecks } from 'lucide-vue-next'
-import PlaceholderCard from '../../shared/ui/PlaceholderCard.vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { useSession } from '@/entities/session/session'
+import { usePermissions } from '@/entities/access/access'
+import { repositoryApi } from '@/entities/repository/api'
+import { reviewApi } from '@/entities/review/api'
+import { decisionLabels, requirementStatusLabels as labels, type RequirementDecision, type Requirement } from '@/entities/review/types'
+import { ApiError } from '@/shared/api/client'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+
+const route = useRoute()
+const projectId = computed(() => String(route.params.id ?? ''))
+const cache = useQueryClient()
+const { data: session, isPending: sessionPending, error: sessionError } = useSession()
+const { hasPermission, isPending: permissionsPending, error: permissionsError } = usePermissions(projectId)
+const reviewer = computed(() => session.value?.roles?.some(role => role === 'ADMIN' || role === 'EXPERT') ?? false)
+const canRead = computed(() => hasPermission('READ_PROJECT') && (reviewer.value || hasPermission('VIEW_MEMBERS')))
+const canReview = computed(() => canRead.value && reviewer.value)
+const canWrite = computed(() => canRead.value && hasPermission('WRITE_REPOSITORY'))
+const page = ref(0)
+const selectedId = ref('')
+const historyPage = ref(0)
+const { data: requirements, isFetching: listLoading, error: listError, refetch: reloadList } = useQuery({
+  queryKey: computed(() => ['requirements', projectId.value, page.value]),
+  queryFn: () => reviewApi.getRequirements(projectId.value, page.value),
+  enabled: canRead, retry: false, refetchInterval: 10000,
+})
+const { data: selected, isFetching: detailLoading, error: detailError, refetch: reloadDetail } = useQuery({
+  queryKey: computed(() => ['requirement', projectId.value, selectedId.value]),
+  queryFn: () => reviewApi.getRequirement(projectId.value, selectedId.value),
+  enabled: computed(() => canRead.value && !!selectedId.value), retry: false, refetchInterval: 10000,
+})
+const { data: history, isFetching: historyLoading, error: historyError } = useQuery({
+  queryKey: computed(() => ['requirement-history', projectId.value, selectedId.value, historyPage.value]),
+  queryFn: () => reviewApi.getHistory(projectId.value, selectedId.value, historyPage.value),
+  enabled: computed(() => canRead.value && !!selectedId.value), retry: false,
+})
+const { data: pull, isFetching: pullLoading, error: pullError, refetch: reloadPull } = useQuery({
+  queryKey: computed(() => ['requirement-pull', projectId.value, selectedId.value, selected.value?.pullRequestNumber]),
+  queryFn: () => reviewApi.getPullRequest(projectId.value, selectedId.value),
+  enabled: computed(() => canRead.value && !!selectedId.value && selected.value?.pullRequestNumber != null),
+  retry: false, refetchInterval: 10000,
+})
+const { data: repositories, isFetching: repositoriesLoading, error: repositoriesError } = useQuery({
+  queryKey: computed(() => ['repositories', projectId.value]),
+  queryFn: () => repositoryApi.getAll(projectId.value),
+  enabled: computed(() => canReview.value && hasPermission('READ_REPOSITORY')), retry: false, refetchInterval: 10000,
+})
+const readyRepositories = computed(() => repositories.value?.filter(repo => repo.status === 'READY') ?? [])
+const form = reactive({ repositoryId: '', title: '', description: '', mandatory: true })
+const showCreate = ref(false)
+const manualRepo = ref(false)
+const prNumber = ref('')
+const decision = ref<RequirementDecision | ''>('')
+const comment = ref('')
+const saving = ref(false)
+const error = ref('')
+const success = ref('')
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const canCreate = computed(() => canReview.value && uuidPattern.test(form.repositoryId.trim()) && !!form.title.trim() && form.title.length <= 255 && !!form.description.trim() && form.description.length <= 10000)
+const canSubmit = computed(() => canWrite.value && !!selected.value && !detailError.value && ['OPEN', 'SUBMITTED'].includes(selected.value.status) && selected.value.issueNumber !== null)
+const validPr = computed(() => /^[1-9]\d*$/.test(prNumber.value) && Number.isSafeInteger(Number(prNumber.value)))
+const decisions = computed<RequirementDecision[]>(() => {
+  if (!canReview.value || !selected.value || detailError.value) return []
+  if (selected.value.status === 'OPEN') return ['WAIVE']
+  if (selected.value.status === 'SUBMITTED') return pull.value?.merged && !pullError.value ? ['ACCEPT', 'RETURN', 'WAIVE'] : ['RETURN', 'WAIVE']
+  return []
+})
+const canDecide = computed(() => !!decision.value && decisions.value.includes(decision.value) && comment.value.length <= 2000 && (decision.value === 'ACCEPT' || !!comment.value.trim()))
+const actionLabels: Record<string, string> = { CREATED: 'Создано', SUBMITTED: 'Отправлено на проверку', ACCEPT: 'Принято', RETURN: 'Возвращено', WAIVE: 'Снято' }
+function date(value: string) { return new Date(value).toLocaleString('ru-RU') }
+function resetCreate() { Object.assign(form, { repositoryId: '', title: '', description: '', mandatory: true }); showCreate.value = false; manualRepo.value = false }
+watch(projectId, () => { page.value = 0; selectedId.value = ''; resetCreate(); error.value = ''; success.value = '' })
+watch(selectedId, () => { historyPage.value = 0; prNumber.value = ''; decision.value = ''; comment.value = ''; error.value = ''; success.value = '' }, { flush: 'sync' })
+watch(decisions, options => { if (decision.value && !options.includes(decision.value)) decision.value = '' })
+
+async function refresh(pid: string, requirement?: Requirement) {
+  if (requirement) cache.setQueryData(['requirement', pid, requirement.id], requirement)
+  await Promise.all([
+    cache.invalidateQueries({ queryKey: ['requirements', pid] }),
+    cache.invalidateQueries({ queryKey: ['requirement', pid] }),
+    cache.invalidateQueries({ queryKey: ['requirement-history', pid] }),
+    cache.invalidateQueries({ queryKey: ['requirement-pull', pid] }),
+  ])
+}
+async function create() {
+  if (!canCreate.value || saving.value) return
+  const pid = projectId.value
+  saving.value = true; error.value = ''; success.value = ''
+  try {
+    const result = await reviewApi.createRequirement(pid, { repositoryId: form.repositoryId.trim(), title: form.title.trim(), description: form.description.trim(), mandatory: form.mandatory })
+    if (pid === projectId.value) { resetCreate(); page.value = 0; selectedId.value = result.id; success.value = 'Требование создано.' }
+    await refresh(pid, result)
+  } catch (err) { if (pid === projectId.value) error.value = err instanceof Error ? err.message : 'Не удалось создать требование.' }
+  finally { saving.value = false }
+}
+async function submit() {
+  const snapshot = selected.value
+  if (!snapshot || !canSubmit.value || !validPr.value || saving.value) return
+  const pid = projectId.value
+  saving.value = true; error.value = ''; success.value = ''
+  try {
+    const result = await reviewApi.submitRequirement(pid, snapshot.id, { pullRequestNumber: Number(prNumber.value), expectedVersion: snapshot.version })
+    if (pid === projectId.value && selectedId.value === snapshot.id) { prNumber.value = ''; historyPage.value = 0; success.value = 'Требование отправлено на проверку.' }
+    await refresh(pid, result)
+  } catch (err) {
+    if (pid === projectId.value && selectedId.value === snapshot.id) error.value = err instanceof Error ? err.message : 'Не удалось отправить требование.'
+    if (err instanceof ApiError && err.status === 409) await refresh(pid)
+  } finally { saving.value = false }
+}
+async function decide() {
+  const snapshot = selected.value
+  const choice = decision.value
+  if (!snapshot || !choice || !canDecide.value || saving.value) return
+  if (!window.confirm(`${decisionLabels[choice]}?`)) return
+  const pid = projectId.value
+  saving.value = true; error.value = ''; success.value = ''
+  try {
+    const result = await reviewApi.decideRequirement(pid, snapshot.id, { decision: choice, comment: comment.value.trim() || null, expectedVersion: snapshot.version })
+    if (pid === projectId.value && selectedId.value === snapshot.id) { decision.value = ''; comment.value = ''; historyPage.value = 0; success.value = 'Решение сохранено.' }
+    await refresh(pid, result)
+  } catch (err) {
+    if (pid === projectId.value && selectedId.value === snapshot.id) error.value = err instanceof Error ? err.message : 'Не удалось сохранить решение.'
+    if (err instanceof ApiError && err.status === 409) await refresh(pid)
+  } finally { saving.value = false }
+}
 </script>
 
 <template>
-  <PlaceholderCard
-    :icon="ListChecks"
-    title="Требования"
-    description="Требования к проекту, отправленные pull request и решения экспертов будут показаны здесь."
-  />
+  <section class="min-w-0 space-y-4">
+    <Card>
+      <CardHeader><div class="flex flex-wrap items-center justify-between gap-2"><CardTitle>Требования</CardTitle><Button v-if="canReview" size="sm" variant="outline" :disabled="saving" @click="showCreate = !showCreate">{{ showCreate ? 'Закрыть форму' : 'Добавить требование' }}</Button></div></CardHeader>
+      <CardContent class="space-y-4">
+        <p v-if="sessionPending || permissionsPending" class="text-sm text-muted-foreground">Загрузка прав доступа…</p>
+        <Alert v-else-if="sessionError || permissionsError" variant="destructive"><AlertTitle>Не удалось проверить доступ</AlertTitle><AlertDescription>{{ sessionError?.message || permissionsError?.message }}</AlertDescription></Alert>
+        <p v-else-if="!canRead" class="text-sm text-muted-foreground">У вас нет доступа к требованиям проекта.</p>
+        <template v-else>
+          <Alert v-if="error" variant="destructive"><AlertTitle>Ошибка</AlertTitle><AlertDescription>{{ error }}</AlertDescription></Alert>
+          <Alert v-if="success"><AlertDescription>{{ success }}</AlertDescription></Alert>
+          <form v-if="showCreate && canReview" class="space-y-3 rounded-lg border p-4" @submit.prevent="create">
+            <Label for="review-repo">Репозиторий</Label>
+            <select v-if="!manualRepo && hasPermission('READ_REPOSITORY')" id="review-repo" v-model="form.repositoryId" required class="h-9 w-full rounded-md border bg-background px-2 text-sm">
+              <option value="" disabled>Выберите готовый репозиторий</option>
+              <option v-for="repo in readyRepositories" :key="repo.id" :value="repo.id">{{ repo.name }}</option>
+            </select>
+            <Input v-else id="review-repo" v-model="form.repositoryId" required placeholder="UUID репозитория" />
+            <p v-if="repositoriesLoading && !manualRepo && hasPermission('READ_REPOSITORY')" class="text-xs text-muted-foreground">Загрузка репозиториев…</p>
+            <p v-if="repositoriesError" class="text-xs text-muted-foreground">{{ repositoriesError.message }}</p>
+            <label v-if="hasPermission('READ_REPOSITORY')" class="flex items-center gap-2 text-xs"><input v-model="manualRepo" type="checkbox" /> Ввести UUID вручную</label>
+            <Label for="review-title">Название</Label><Input id="review-title" v-model="form.title" required maxlength="255" />
+            <Label for="review-description">Описание</Label><Textarea id="review-description" v-model="form.description" required maxlength="10000" rows="4" />
+            <label class="flex items-center gap-2 text-sm"><input v-model="form.mandatory" type="checkbox" /> Обязательное требование</label>
+            <Button type="submit" :disabled="saving || !canCreate">Создать</Button>
+          </form>
+          <div class="flex items-center justify-between gap-2"><span class="text-sm text-muted-foreground">Всего: {{ requirements?.page.totalElements ?? 0 }}</span><Button variant="ghost" size="sm" :disabled="listLoading" @click="reloadList()">Обновить</Button></div>
+          <Alert v-if="listError" variant="destructive"><AlertDescription>{{ listError.message }}</AlertDescription></Alert>
+          <p v-else-if="listLoading && !requirements" class="text-sm text-muted-foreground">Загрузка…</p>
+          <p v-else-if="!requirements?.content.length" class="text-sm text-muted-foreground">Требований пока нет.</p>
+          <button v-for="item in requirements?.content ?? []" :key="item.id" type="button" class="block w-full space-y-2 rounded-md border p-3 text-left hover:bg-muted/50" :class="{ 'border-primary': selectedId === item.id }" :disabled="saving" @click="selectedId = item.id">
+            <div class="flex flex-wrap items-center justify-between gap-2"><span class="break-all font-medium">{{ item.title }}</span><Badge variant="secondary">{{ labels[item.status] }}</Badge></div>
+            <p class="text-xs text-muted-foreground">{{ item.mandatory ? 'Обязательное' : 'Необязательное' }} · {{ item.issueNumber === null ? 'Issue ещё не привязан' : `Issue #${item.issueNumber}` }}</p>
+          </button>
+          <div v-if="requirements" class="flex items-center justify-between gap-2 text-sm"><Button variant="outline" size="sm" :disabled="page === 0 || listLoading" @click="page--">Назад</Button><span>{{ page + 1 }} / {{ Math.max(1, requirements.page.totalPages) }}</span><Button variant="outline" size="sm" :disabled="page + 1 >= requirements.page.totalPages || listLoading" @click="page++">Далее</Button></div>
+        </template>
+      </CardContent>
+    </Card>
+    <Card v-if="selectedId && canRead">
+      <CardHeader><div class="flex items-center justify-between gap-2"><CardTitle class="break-all">{{ selected?.title ?? 'Требование' }}</CardTitle><Button variant="ghost" size="sm" :disabled="detailLoading" @click="reloadDetail()">Обновить</Button></div></CardHeader>
+      <CardContent class="space-y-4">
+        <Alert v-if="detailError" variant="destructive"><AlertDescription>{{ detailError.message }}</AlertDescription></Alert>
+        <p v-else-if="!selected" class="text-sm text-muted-foreground">Загрузка…</p>
+        <template v-else>
+          <Badge variant="secondary">{{ labels[selected.status] }}</Badge>
+          <p class="whitespace-pre-wrap break-words text-sm">{{ selected.description }}</p>
+          <p class="text-xs text-muted-foreground">{{ selected.mandatory ? 'Обязательное' : 'Необязательное' }} · Версия {{ selected.version }}</p>
+          <p class="break-all text-xs text-muted-foreground">Репозиторий: {{ selected.repositoryId }}</p>
+          <p v-if="selected.decisionComment" class="whitespace-pre-wrap break-words rounded-md bg-muted p-3 text-sm">Решение: {{ selected.decisionComment }}</p>
+          <div v-if="selected.pullRequestNumber !== null" class="space-y-2 rounded-md border p-3 text-sm">
+            <div class="flex items-center justify-between gap-2"><p class="font-medium">Pull Request #{{ selected.pullRequestNumber }}</p><Button variant="ghost" size="sm" :disabled="pullLoading" @click="reloadPull()">Обновить</Button></div>
+            <p v-if="pullError" class="text-destructive">{{ pullError.message }}</p>
+            <p v-else-if="pullLoading && !pull">Загрузка…</p>
+            <template v-if="pull && !pullError"><p class="break-words">{{ pull.title }}</p><p class="break-all text-muted-foreground">{{ pull.headRef }} → {{ pull.baseRef }}</p><Badge variant="secondary">{{ pull.merged ? 'Слит' : pull.state === 'open' ? 'Открыт' : 'Закрыт' }}</Badge></template>
+          </div>
+          <p v-if="selected.issueNumber === null && selected.status === 'OPEN'" class="text-sm text-muted-foreground">Дождитесь создания Issue в Gitea перед отправкой на проверку.</p>
+          <form v-if="canSubmit" class="space-y-2 border-t pt-4" @submit.prevent="submit">
+            <Label for="review-pr">Номер Pull Request в указанном репозитории</Label><Input id="review-pr" v-model="prNumber" inputmode="numeric" required placeholder="Например, 3" />
+            <Button type="submit" :disabled="saving || !validPr">Отправить на проверку</Button>
+          </form>
+          <form v-if="decisions.length" class="space-y-2 border-t pt-4" @submit.prevent="decide">
+            <Label for="review-decision">Решение эксперта</Label>
+            <select id="review-decision" v-model="decision" required class="h-9 w-full rounded-md border bg-background px-2 text-sm"><option value="" disabled>Выберите решение</option><option v-for="choice in decisions" :key="choice" :value="choice">{{ decisionLabels[choice] }}</option></select>
+            <p v-if="selected.status === 'SUBMITTED' && !pull?.merged" class="text-xs text-muted-foreground">Принять требование можно только после слияния Pull Request.</p>
+            <Label for="review-comment">Комментарий {{ decision && decision !== 'ACCEPT' ? '(обязательный)' : '' }}</Label><Textarea id="review-comment" v-model="comment" maxlength="2000" rows="3" :required="!!decision && decision !== 'ACCEPT'" />
+            <Button type="submit" :disabled="saving || !canDecide">Сохранить решение</Button>
+          </form>
+          <div class="space-y-3 border-t pt-4">
+            <h3 class="font-medium">История требования</h3>
+            <p v-if="historyError" class="text-sm text-destructive">{{ historyError.message }}</p><p v-else-if="historyLoading && !history" class="text-sm text-muted-foreground">Загрузка…</p><p v-else-if="!history?.content.length" class="text-sm text-muted-foreground">История пуста.</p>
+            <div v-for="action in history?.content ?? []" :key="action.id" class="space-y-1 rounded-md border p-3 text-sm"><p class="font-medium">{{ actionLabels[action.action] ?? action.action }}</p><p class="text-xs text-muted-foreground">{{ date(action.createdAt) }}</p><p class="break-all text-xs text-muted-foreground">Пользователь: {{ action.actorId }}</p><p v-if="action.pullRequestNumber !== null" class="text-xs">PR #{{ action.pullRequestNumber }}</p><p v-if="action.comment" class="whitespace-pre-wrap break-words">{{ action.comment }}</p></div>
+            <div v-if="history" class="flex items-center justify-between gap-2 text-sm"><Button variant="outline" size="sm" :disabled="historyPage === 0 || historyLoading" @click="historyPage--">Назад</Button><span>{{ historyPage + 1 }} / {{ Math.max(1, history.page.totalPages) }}</span><Button variant="outline" size="sm" :disabled="historyPage + 1 >= history.page.totalPages || historyLoading" @click="historyPage++">Далее</Button></div>
+          </div>
+        </template>
+      </CardContent>
+    </Card>
+  </section>
 </template>
