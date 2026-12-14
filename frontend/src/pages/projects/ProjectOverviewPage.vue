@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import ImplementationStatusCard from './ImplementationStatusCard.vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { ArrowLeft, Building2, GitBranch, GitPullRequest, Settings2, UsersRound } from 'lucide-vue-next'
 import { useProject } from '@/entities/project/project'
@@ -44,7 +45,10 @@ const date = (value: string) => new Date(value).toLocaleDateString('ru-RU')
       <Tabs :model-value="activeTab" class="w-full"><TabsList variant="line" class="w-full justify-start overflow-x-auto"><TabsTrigger v-for="tab in visibleTabs" :key="tab.suffix" :value="tab.suffix" as-child class="shrink-0"><RouterLink :to="tab.suffix ? `/projects/${id}/${tab.suffix}` : `/projects/${id}`"><component :is="tab.icon" class="mr-2 size-4" />{{ tab.label }}</RouterLink></TabsTrigger></TabsList></Tabs>
       <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1.8fr)_minmax(280px,1fr)]">
         <RouterView :key="id" />
-        <Card><CardHeader><CardTitle as="h2" class="text-base">Информация о проекте</CardTitle></CardHeader><CardContent class="space-y-3 text-sm"><div><p class="text-muted-foreground">Создан</p><p>{{ date(project.createdAt) }}</p></div><div><p class="text-muted-foreground">Обновлён</p><p>{{ date(project.updatedAt) }}</p></div><div><p class="text-muted-foreground">UUID владельца</p><p class="break-all font-mono text-xs">{{ project.ownerId }}</p></div><div><p class="text-muted-foreground">UUID проекта</p><p class="break-all font-mono text-xs">{{ project.id }}</p></div></CardContent></Card>
+        <div class="min-w-0 space-y-4">
+          <ImplementationStatusCard :project-id="id" />
+          <Card><CardHeader><CardTitle as="h2" class="text-base">Информация о проекте</CardTitle></CardHeader><CardContent class="space-y-3 text-sm"><div><p class="text-muted-foreground">Создан</p><p>{{ date(project.createdAt) }}</p></div><div><p class="text-muted-foreground">Обновлён</p><p>{{ date(project.updatedAt) }}</p></div><div><p class="text-muted-foreground">UUID владельца</p><p class="break-all font-mono text-xs">{{ project.ownerId }}</p></div><div><p class="text-muted-foreground">UUID проекта</p><p class="break-all font-mono text-xs">{{ project.id }}</p></div></CardContent></Card>
+        </div>
       </div>
     </template>
   </section>
