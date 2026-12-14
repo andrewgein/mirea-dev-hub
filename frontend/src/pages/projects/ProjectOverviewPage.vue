@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import TransferProjectLink from './TransferProjectLink.vue'
 import { computed } from 'vue'
-import ImplementationStatusCard from './ImplementationStatusCard.vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { ClipboardCheck, Code, GitBranch, GitCommitHorizontal, GitPullRequest, CircleDot, Settings2, UsersRound } from 'lucide-vue-next'
 import { useProject } from '@/entities/project/project'
@@ -36,7 +35,6 @@ const activeNavigation = computed(() => {
   const value = route.query.tab
   return typeof value === 'string' && gitTabs.includes(value) && hasPermission('READ_REPOSITORY') ? value : 'code'
 })
-const showProjectSidebar = computed(() => activeNavigation.value === 'code' && !route.query.path)
 
 type ProjectTab = typeof tabs[number]
 function navigationValue(tab: ProjectTab) {
@@ -75,12 +73,7 @@ function navigationTarget(tab: ProjectTab) {
         <p v-if="project.description" class="max-w-3xl whitespace-pre-wrap text-sm text-muted-foreground">{{ project.description }}</p>
       </div>
       <TransferProjectLink :project="project" />
-      <div class="grid min-w-0 items-start gap-6" :class="showProjectSidebar ? 'lg:grid-cols-[minmax(0,1.8fr)_minmax(280px,1fr)]' : 'grid-cols-1'">
-        <RouterView :key="id" />
-        <div v-if="showProjectSidebar" class="min-w-0 space-y-4">
-          <ImplementationStatusCard :project-id="id" />
-        </div>
-      </div>
+      <RouterView :key="id" />
     </template>
   </section>
 </template>
