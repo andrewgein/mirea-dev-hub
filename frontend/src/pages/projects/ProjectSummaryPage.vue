@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import { usePermissions } from '@/entities/access/access'
 import { repositoryApi } from '@/entities/repository/api'
@@ -30,10 +30,6 @@ const { data: items, isPending: listLoading, error: listError } = repositories
 const defaultRepository = computed(() => [...(items.value ?? [])].sort((a, b) =>
   Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id.localeCompare(b.id),
 )[0])
-const repositoryLink = computed(() => ({
-  path: `/projects/${encodeURIComponent(projectId.value)}/repositories`,
-  query: defaultRepository.value ? { repository: defaultRepository.value.id } : {},
-}))
 </script>
 
 <template>
@@ -46,10 +42,7 @@ const repositoryLink = computed(() => ({
     </Alert>
     <Card v-else-if="canRead" class="min-w-0">
       <CardHeader>
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle as="h2" class="min-w-0 break-all text-base">{{ defaultRepository?.name || 'Репозиторий проекта' }}</CardTitle>
-          <RouterLink :to="repositoryLink" class="shrink-0 text-sm text-primary hover:underline">Все репозитории</RouterLink>
-        </div>
+        <CardTitle as="h2" class="min-w-0 break-all text-base">{{ defaultRepository?.name || 'Репозиторий проекта' }}</CardTitle>
       </CardHeader>
       <CardContent class="min-w-0 space-y-4">
         <p v-if="listLoading" class="text-sm text-muted-foreground">Загрузка репозитория…</p>

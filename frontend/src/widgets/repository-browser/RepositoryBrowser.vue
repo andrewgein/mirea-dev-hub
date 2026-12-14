@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { GitBranch, RefreshCw, Folder, PanelLeft } from 'lucide-vue-next'
+import { useInfiniteQuery, useQuery } from '@tanstack/vue-query'
+import { GitBranch, Folder, PanelLeft } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { repositoryApi } from '@/entities/repository/api'
@@ -15,7 +15,6 @@ import RepositoryReadme from './RepositoryReadme.vue'
 const props = defineProps<{ repositoryId: string; repositoryName: string; overview?: boolean }>()
 const route = useRoute()
 const router = useRouter()
-const client = useQueryClient()
 const queryValue = (key: string) => !props.overview && typeof route.query[key] === 'string' ? route.query[key] as string : ''
 const browser = useQuery({
   queryKey: computed(() => ['repository', props.repositoryId, 'browser']),
@@ -26,16 +25,18 @@ const gitRef = computed(() => queryValue('ref') || info.value?.defaultBranch || 
 const currentPath = computed(() => queryValue('path'))
 const isFile = computed(() => !!currentPath.value && queryValue('file') === '1')
 const canBrowse = computed(() => !!info.value && !info.value.empty && !!gitRef.value)
-const branchPage = ref(1)
 const treeVisible = ref(true)
-const branches = useQuery({
-  queryKey: computed(() => ['repository', props.repositoryId, 'branches', branchPage.value]),
-  queryFn: () => repositoryApi.getBranches(props.repositoryId, branchPage.value),
+const branches = useInfiniteQuery({
+  queryKey: computed(() => ['repository', props.repositoryId, 'browser-branches']),
+  queryFn: ({ pageParam }) => repositoryApi.getBranches(props.repositoryId, pageParam),
+  initialPageParam: 1,
+  getNextPageParam: (lastPage, _pages, lastPageParam) => lastPage.length >= 20 ? lastPageParam + 1 : undefined,
   enabled: computed(() => !!info.value && !info.value.empty), retry: false, staleTime: 15_000,
 })
-const { data: branchItems, error: branchError, isFetching: branchFetching } = branches
-const branchOptions = computed(() => [...new Set([info.value?.defaultBranch, gitRef.value, ...(branchItems.value ?? []).map(branch => branch.name)].filter((name): name is string => !!name))])
-watch(() => props.repositoryId, () => { branchPage.value = 1; treeVisible.value = true })
+const { data: branchPages, error: branchError, hasNextPage, isFetchingNextPage, fetchNextPage } = branches
+const branchItems = computed(() => branchPages.value?.pages.flat() ?? [])
+const branchOptions = computed(() => [...new Set([info.value?.defaultBranch, gitRef.value, ...branchItems.value.map(branch => branch.name)].filter((name): name is string => !!name))])
+watch(() => props.repositoryId, () => { treeVisible.value = true })
 const root = useQuery({
   queryKey: computed(() => ['repository', props.repositoryId, 'tree', gitRef.value, '']),
   queryFn: ({ signal }) => repositoryApi.getTree(props.repositoryId, gitRef.value, '', signal),
@@ -80,7 +81,6 @@ function navigate(path: string, file = false, branch = gitRef.value) {
 }
 function open(entry: RepositoryEntry) { navigate(entry.path, entry.type !== 'dir') }
 function changeBranch(event: Event) { navigate('', false, (event.target as HTMLSelectElement).value) }
-function refresh() { void client.invalidateQueries({ queryKey: ['repository', props.repositoryId] }) }
 </script>
 
 <template>
@@ -88,8 +88,8 @@ function refresh() { void client.invalidateQueries({ queryKey: ['repository', pr
     <p v-if="infoPending" class="text-sm text-muted-foreground">Загрузка репозитория…</p>
     <Alert v-else-if="infoError" variant="destructive"><AlertDescription>{{ infoError.message }} <Button size="sm" variant="ghost" @click="browser.refetch()">Повторить</Button></AlertDescription></Alert>
     <template v-else-if="info">
-      <div class="flex min-w-0 flex-wrap items-center gap-2">
-        <template v-if="!info.empty">
+      <div v-if="!info.empty" class="flex min-w-0 flex-wrap items-center gap-2">
+        <template>
           <label class="flex min-w-0 items-center gap-2 rounded-md border px-2 py-1.5 text-sm">
             <GitBranch class="size-4 shrink-0" />
             <select class="max-w-48 bg-background outline-none" :value="gitRef" aria-label="Ветка репозитория" @change="changeBranch">
@@ -97,11 +97,9 @@ function refresh() { void client.invalidateQueries({ queryKey: ['repository', pr
               <option v-for="branch in branchOptions" :key="branch" :value="branch">{{ branch }}</option>
             </select>
           </label>
-          <Button size="sm" variant="outline" :disabled="branchPage <= 1 || branchFetching" aria-label="Предыдущая страница веток" @click="branchPage--">‹</Button>
-          <Button size="sm" variant="outline" :disabled="branchFetching || (branchItems?.length ?? 0) < 20" aria-label="Следующая страница веток" @click="branchPage++">›</Button>
+          <button v-if="hasNextPage" type="button" class="text-xs text-muted-foreground hover:text-foreground disabled:opacity-50" :disabled="isFetchingNextPage" @click="fetchNextPage()">{{ isFetchingNextPage ? 'Загрузка…' : 'Ещё ветки' }}</button>
           <span v-if="branchError" class="text-xs text-destructive">Не удалось загрузить список веток</span>
         </template>
-        <Button size="sm" variant="outline" class="ml-auto" @click="refresh"><RefreshCw class="size-3.5" />Обновить</Button>
       </div>
       <p v-if="info.empty" class="rounded-md border p-4 text-sm text-muted-foreground">Репозиторий пуст. Сделайте первый commit и push, затем обновите страницу.</p>
       <p v-else-if="!gitRef" class="text-sm text-muted-foreground">Выберите ветку для просмотра файлов.</p>

@@ -6,10 +6,7 @@ import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { ArrowLeft, Building2, GitBranch, GitPullRequest, Settings2, UsersRound } from 'lucide-vue-next'
 import { useProject } from '@/entities/project/project'
 import { usePermissions } from '@/entities/access/access'
-import { typeLabels, statusLabels, visibilityLabels } from '@/entities/project/types'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
@@ -33,7 +30,6 @@ const visibleTabs = computed(() => tabs.filter(tab => {
   return true
 }))
 const activeTab = computed(() => route.path.split('/').filter(Boolean)[2] ?? '')
-const date = (value: string) => new Date(value).toLocaleDateString('ru-RU')
 </script>
 
 <template>
@@ -43,13 +39,15 @@ const date = (value: string) => new Date(value).toLocaleDateString('ru-RU')
     <template v-else-if="project">
       <RouterLink class="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground" to="/projects"><ArrowLeft class="size-4" /> К реестру проектов</RouterLink>
       <Tabs :model-value="activeTab" class="w-full"><TabsList variant="line" class="w-full justify-start overflow-x-auto"><TabsTrigger v-for="tab in visibleTabs" :key="tab.suffix" :value="tab.suffix" as-child class="shrink-0"><RouterLink :to="tab.suffix ? `/projects/${id}/${tab.suffix}` : `/projects/${id}`"><component :is="tab.icon" class="mr-2 size-4" />{{ tab.label }}</RouterLink></TabsTrigger></TabsList></Tabs>
-      <div class="space-y-2"><div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span>{{ typeLabels[project.type] }}</span><span>·</span><span>{{ visibilityLabels[project.visibility] }}</span><Badge variant="secondary">{{ statusLabels[project.status] }}</Badge></div><h1 class="text-2xl font-semibold tracking-tight">{{ project.name }}</h1><p class="max-w-3xl whitespace-pre-wrap text-sm text-muted-foreground">{{ project.description || 'Описание проекта ещё не заполнено.' }}</p></div>
+      <div class="space-y-1">
+        <h1 class="text-2xl font-semibold tracking-tight">{{ project.name }}</h1>
+        <p v-if="project.description" class="max-w-3xl whitespace-pre-wrap text-sm text-muted-foreground">{{ project.description }}</p>
+      </div>
       <TransferProjectLink :project="project" />
       <div class="grid min-w-0 items-start gap-6" :class="activeTab === '' ? 'lg:grid-cols-[minmax(0,1.8fr)_minmax(280px,1fr)]' : 'grid-cols-1'">
         <RouterView :key="id" />
         <div v-if="activeTab === ''" class="min-w-0 space-y-4">
           <ImplementationStatusCard :project-id="id" />
-          <Card><CardHeader><CardTitle as="h2" class="text-base">Информация о проекте</CardTitle></CardHeader><CardContent class="space-y-3 text-sm"><div><p class="text-muted-foreground">Создан</p><p>{{ date(project.createdAt) }}</p></div><div><p class="text-muted-foreground">Обновлён</p><p>{{ date(project.updatedAt) }}</p></div><div><p class="text-muted-foreground">UUID владельца</p><p class="break-all font-mono text-xs">{{ project.ownerId }}</p></div><div><p class="text-muted-foreground">UUID проекта</p><p class="break-all font-mono text-xs">{{ project.id }}</p></div></CardContent></Card>
         </div>
       </div>
     </template>
