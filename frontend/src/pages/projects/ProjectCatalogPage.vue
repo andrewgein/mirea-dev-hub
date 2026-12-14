@@ -19,6 +19,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 const route = useRoute()
 const mine = computed(() => Boolean(route.meta.mine))
 const { data: session, isPending: sessionPending, error: sessionError, refetch: refetchSession } = useSession()
+const canSeeAllProjects = computed(() =>
+  session.value?.roles.some(role => role === 'TEACHER' || role === 'EXPERT' || role === 'ADMIN') ?? false,
+)
+const ownedView = computed(() => mine.value || Boolean(session.value && !canSeeAllProjects.value))
 const search = ref('')
 const query = ref('')
 const typeFilter = ref<ProjectType | ''>('')
@@ -38,8 +42,8 @@ watch(search, value => {
 onScopeDispose(() => clearTimeout(timer))
 
 // The unfiltered owned list comes from PostgreSQL, even before indexing.
-const directOwned = computed(() => mine.value && !search.value.trim() && !query.value && !typeFilter.value && !statusFilter.value && !implementationFilter.value && sort.value === 'RELEVANCE')
-watch([mine, query, typeFilter, statusFilter, implementationFilter, sort, directOwned, () => session.value?.id], () => {
+const directOwned = computed(() => ownedView.value && !search.value.trim() && !query.value && !typeFilter.value && !statusFilter.value && !implementationFilter.value && sort.value === 'RELEVANCE')
+watch([mine, ownedView, query, typeFilter, statusFilter, implementationFilter, sort, directOwned, () => session.value?.id], () => {
   page.value = 0
   offsets.value = [0]
 }, { flush: 'sync' })
@@ -49,7 +53,7 @@ const params = computed<SearchParams>(() => ({
   type: typeFilter.value || undefined,
   status: statusFilter.value || undefined,
   implementationStatus: implementationFilter.value || undefined,
-  ownerId: mine.value ? session.value?.id : undefined,
+  ownerId: ownedView.value ? session.value?.id : undefined,
   sort: sort.value,
   offset: offset.value,
   limit: size,
@@ -57,17 +61,17 @@ const params = computed<SearchParams>(() => ({
 const searchQuery = useQuery({
   queryKey: computed(() => ['projects', 'search', params.value]),
   queryFn: () => searchApi.searchProjects(params.value),
-  enabled: computed(() => !directOwned.value && (!mine.value || Boolean(session.value?.id)) && search.value.trim().slice(0, 255) === query.value),
+  enabled: computed(() => !directOwned.value && !sessionPending.value && (!ownedView.value || Boolean(session.value?.id)) && search.value.trim().slice(0, 255) === query.value),
   staleTime: 0,
 })
 const ownedQuery = useQuery({
-  queryKey: computed(() => ['projects', '/projects/owned', { page: page.value, size }]),
+  queryKey: computed(() => ['projects', '/projects/owned', { ownerId: session.value?.id, page: page.value, size }]),
   queryFn: () => projectApi.getOwned({ page: page.value, size }),
   enabled: directOwned,
 })
 const projects = computed(() => directOwned.value ? ownedQuery.data.value?.content ?? [] : searchQuery.data.value?.projects ?? [])
 const waitingForInput = computed(() => search.value.trim().slice(0, 255) !== query.value)
-const isLoading = computed(() => directOwned.value ? ownedQuery.isPending.value : waitingForInput.value || (mine.value && sessionPending.value) || searchQuery.isPending.value)
+const isLoading = computed(() => directOwned.value ? sessionPending.value || ownedQuery.isPending.value : waitingForInput.value || sessionPending.value || searchQuery.isPending.value)
 const error = computed(() => directOwned.value ? ownedQuery.error.value : (mine.value ? sessionError.value : null) ?? searchQuery.error.value)
 const fetching = computed(() => directOwned.value ? ownedQuery.isFetching.value : searchQuery.isFetching.value)
 const totalPages = computed(() => ownedQuery.data.value?.page.totalPages ?? 0)
@@ -105,7 +109,7 @@ function implementationLabel(project: (typeof projects.value)[number]) {
 <template>
   <section class="space-y-6">
     <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div class="space-y-2"><p class="text-sm font-medium text-primary">MIREA DevHub</p><h1 class="text-3xl font-semibold tracking-tight">{{ mine ? 'Мои проекты' : 'Реестр проектов' }}</h1><p class="text-muted-foreground">Студенческие разработки и статус их внедрения</p></div>
+      <div class="space-y-2"><p class="text-sm font-medium text-primary">MIREA DevHub</p><h1 class="text-3xl font-semibold tracking-tight">{{ ownedView ? 'Мои проекты' : 'Реестр проектов' }}</h1><p class="text-muted-foreground">Студенческие разработки и статус их внедрения</p></div>
       <Button as-child class="gap-2"><RouterLink to="/projects/new"><Plus class="size-4" /> Новый проект</RouterLink></Button>
     </div>
     <Card><CardContent class="space-y-4 pt-6">

@@ -20,22 +20,6 @@ const { data: session } = useSession(
   computed(() => route.path !== '/register'),
 )
 
-const navItems = [
-  { label: 'Реестр проектов', to: '/projects', icon: FolderKanban },
-]
-
-function isNavActive(to: string) {
-  if (to === '/projects') {
-    return (
-      route.path === to ||
-      (route.path.startsWith('/projects/') &&
-        route.path !== '/projects/mine' &&
-        route.path !== '/projects/new')
-    )
-  }
-
-  return route.path === to || route.path.startsWith(`${to}/`)
-}
 </script>
 
 <template>
@@ -49,25 +33,7 @@ function isNavActive(to: string) {
           <span>DevHub</span>
         </RouterLink>
 
-        <nav class="flex h-full flex-1 items-center gap-1 overflow-x-auto" aria-label="Основная навигация">
-          <RouterLink
-            v-for="item in navItems"
-            :key="item.to"
-            :to="item.to"
-            class="inline-flex h-full shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-            :class="{ 'border-primary text-primary hover:text-primary': isNavActive(item.to) }"
-          >
-            <component :is="item.icon" class="size-4" aria-hidden="true" />
-            {{ item.label }}
-          </RouterLink>
-          <RouterLink
-            to="/projects/mine"
-            class="inline-flex h-full shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-            :class="{ 'border-primary text-primary hover:text-primary': route.path === '/projects/mine' }"
-          >
-            Мои проекты
-          </RouterLink>
-        </nav>
+        <div class="flex-1" aria-hidden="true" />
 
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
