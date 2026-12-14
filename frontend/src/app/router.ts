@@ -11,7 +11,6 @@ const routes: RouteRecordRaw[] = [
     component: () => import('../pages/projects/ProjectOverviewPage.vue'),
     children: [
       { path: '', component: () => import('../pages/projects/ProjectSummaryPage.vue') },
-      { path: 'repositories', component: () => import('../pages/projects/RepositoriesPage.vue') },
       { path: 'requirements', component: () => import('../pages/projects/RequirementsPage.vue') },
       { path: 'assessments', component: () => import('../pages/projects/AssessmentsPage.vue') },
       { path: 'implementation', component: () => import('../pages/projects/ImplementationPage.vue') },

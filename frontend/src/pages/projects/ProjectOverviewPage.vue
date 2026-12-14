@@ -3,7 +3,7 @@ import TransferProjectLink from './TransferProjectLink.vue'
 import { computed } from 'vue'
 import ImplementationStatusCard from './ImplementationStatusCard.vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
-import { ArrowLeft, Building2, GitBranch, GitPullRequest, Settings2, UsersRound } from 'lucide-vue-next'
+import { ArrowLeft, Building2, GitPullRequest, Settings2, UsersRound } from 'lucide-vue-next'
 import { useProject } from '@/entities/project/project'
 import { usePermissions } from '@/entities/access/access'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -16,7 +16,6 @@ const { data: project, isLoading, error } = useProject(id)
 const { hasPermission } = usePermissions(id)
 const tabs = [
   { label: 'Обзор', suffix: '', icon: Building2 },
-  { label: 'Репозитории', suffix: 'repositories', icon: GitBranch },
   { label: 'Требования', suffix: 'requirements', icon: GitPullRequest },
   { label: 'Заключения', suffix: 'assessments', icon: Building2 },
   { label: 'Внедрение', suffix: 'implementation', icon: Building2 },
@@ -24,12 +23,13 @@ const tabs = [
   { label: 'Настройки', suffix: 'settings', icon: Settings2 },
 ] as const
 const visibleTabs = computed(() => tabs.filter(tab => {
-  if (tab.suffix === 'repositories') return hasPermission('READ_REPOSITORY')
   if (tab.suffix === 'members') return hasPermission('VIEW_MEMBERS')
   if (tab.suffix === 'settings') return hasPermission('EDIT_PROJECT') || hasPermission('ARCHIVE_PROJECT')
   return true
 }))
 const activeTab = computed(() => route.path.split('/').filter(Boolean)[2] ?? '')
+const showProjectSidebar = computed(() => activeTab.value === '' &&
+  !route.query.path && (!route.query.tab || route.query.tab === 'code'))
 </script>
 
 <template>
@@ -44,9 +44,9 @@ const activeTab = computed(() => route.path.split('/').filter(Boolean)[2] ?? '')
         <p v-if="project.description" class="max-w-3xl whitespace-pre-wrap text-sm text-muted-foreground">{{ project.description }}</p>
       </div>
       <TransferProjectLink :project="project" />
-      <div class="grid min-w-0 items-start gap-6" :class="activeTab === '' ? 'lg:grid-cols-[minmax(0,1.8fr)_minmax(280px,1fr)]' : 'grid-cols-1'">
+      <div class="grid min-w-0 items-start gap-6" :class="showProjectSidebar ? 'lg:grid-cols-[minmax(0,1.8fr)_minmax(280px,1fr)]' : 'grid-cols-1'">
         <RouterView :key="id" />
-        <div v-if="activeTab === ''" class="min-w-0 space-y-4">
+        <div v-if="showProjectSidebar" class="min-w-0 space-y-4">
           <ImplementationStatusCard :project-id="id" />
         </div>
       </div>
