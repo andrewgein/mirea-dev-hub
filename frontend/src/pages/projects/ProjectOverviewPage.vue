@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TransferProjectLink from './TransferProjectLink.vue'
 import { computed } from 'vue'
 import ImplementationStatusCard from './ImplementationStatusCard.vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
@@ -42,6 +43,7 @@ const date = (value: string) => new Date(value).toLocaleDateString('ru-RU')
     <template v-else-if="project">
       <RouterLink class="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground" to="/projects"><ArrowLeft class="size-4" /> К реестру проектов</RouterLink>
       <div class="space-y-2"><div class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><span>{{ typeLabels[project.type] }}</span><span>·</span><span>{{ visibilityLabels[project.visibility] }}</span><Badge variant="secondary">{{ statusLabels[project.status] }}</Badge></div><h1 class="text-3xl font-semibold tracking-tight">{{ project.name }}</h1><p class="max-w-3xl whitespace-pre-wrap text-sm text-muted-foreground">{{ project.description || 'Описание проекта ещё не заполнено.' }}</p></div>
+      <TransferProjectLink :project="project" />
       <Tabs :model-value="activeTab" class="w-full"><TabsList variant="line" class="w-full justify-start overflow-x-auto"><TabsTrigger v-for="tab in visibleTabs" :key="tab.suffix" :value="tab.suffix" as-child class="shrink-0"><RouterLink :to="tab.suffix ? `/projects/${id}/${tab.suffix}` : `/projects/${id}`"><component :is="tab.icon" class="mr-2 size-4" />{{ tab.label }}</RouterLink></TabsTrigger></TabsList></Tabs>
       <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1.8fr)_minmax(280px,1fr)]">
         <RouterView :key="id" />

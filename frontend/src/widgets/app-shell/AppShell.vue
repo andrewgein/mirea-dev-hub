@@ -98,6 +98,7 @@ function isNavActive(to: string) {
             <DropdownMenuItem v-if="session?.roles.includes('ADMIN')" as-child>
               <RouterLink to="/admin/accounts">Управление аккаунтами</RouterLink>
             </DropdownMenuItem>
+            <DropdownMenuItem as-child><RouterLink to="/transfers">Передача проектов</RouterLink></DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem as-child>
               <a href="/logout">
