@@ -12,6 +12,21 @@ import ru.mirea.dev.hub.model.TransferStatus
 import java.util.UUID
 
 interface TransferRepository : JpaRepository<ProjectTransfer, UUID> {
+    fun findAllByProjectId(projectId: UUID, pageable: Pageable): Page<ProjectTransfer>
+
+    fun findAllByProjectIdAndRequesterId(
+        projectId: UUID,
+        requesterId: UUID,
+        pageable: Pageable
+    ): Page<ProjectTransfer>
+
+    @Query("SELECT t FROM ProjectTransfer t WHERE t.projectId = :projectId AND (t.requesterId = :actorId OR t.previousOwnerId = :actorId)")
+    fun findVisibleByProjectId(
+        @Param("projectId") projectId: UUID,
+        @Param("actorId") actorId: UUID,
+        pageable: Pageable
+    ): Page<ProjectTransfer>
+
     fun existsByProjectIdAndStatusIn(projectId: UUID, statuses: Collection<TransferStatus>): Boolean
     fun findAllByRequesterIdOrPreviousOwnerId(
         requesterId: UUID,

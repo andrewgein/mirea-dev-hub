@@ -65,12 +65,22 @@ class TransferService(
     }
 
     @Transactional(readOnly = true)
-    fun findAll(actor: TransferActor, pageable: Pageable): Page<ProjectTransfer> {
+    fun findAll(
+        actor: TransferActor,
+        pageable: Pageable,
+        projectId: UUID? = null,
+        requesterOnly: Boolean = false
+    ): Page<ProjectTransfer> {
+        if (requesterOnly && projectId == null) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "projectId is required")
+        }
 
-        return if (actor.isAdmin) {
-            repository.findAll(pageable)
-        } else {
-            repository.findAllByRequesterIdOrPreviousOwnerId(actor.id, actor.id, pageable)
+        return when {
+            projectId != null && requesterOnly -> repository.findAllByProjectIdAndRequesterId(projectId, actor.id, pageable)
+            projectId != null && actor.isAdmin -> repository.findAllByProjectId(projectId, pageable)
+            projectId != null -> repository.findVisibleByProjectId(projectId, actor.id, pageable)
+            actor.isAdmin -> repository.findAll(pageable)
+            else -> repository.findAllByRequesterIdOrPreviousOwnerId(actor.id, actor.id, pageable)
         }
     }
 

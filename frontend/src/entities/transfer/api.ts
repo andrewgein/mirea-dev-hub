@@ -5,6 +5,10 @@ export const transferApi = {
   getAll(page = 0, size = 20) {
     return api<TransferPage>(`/transfers?page=${page}&size=${size}`)
   },
+  getByProject(projectId: string, requesterOnly = false) {
+    const params = new URLSearchParams({ projectId, requesterOnly: String(requesterOnly), page: '0', size: '1' })
+    return api<TransferPage>(`/transfers?${params}`)
+  },
   getById(id: string) {
     return api<ProjectTransfer>(`/transfers/${encodeURIComponent(id)}`)
   },

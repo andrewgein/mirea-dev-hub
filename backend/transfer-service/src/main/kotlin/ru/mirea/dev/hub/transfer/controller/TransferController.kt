@@ -23,11 +23,13 @@ class TransferController(
     @GetMapping
     fun getAll(
         @AuthenticationPrincipal jwt: Jwt,
+        @RequestParam(required = false) projectId: UUID?,
+        @RequestParam(defaultValue = "false") requesterOnly: Boolean,
         @PageableDefault(size = 20, sort = ["createdAt", "id"], direction = Sort.Direction.DESC) pageable: Pageable
     ): PagedModel<TransferResponse> {
 
         return PagedModel(
-            transferService.findAll(jwt.toActor(), pageable).map {
+            transferService.findAll(jwt.toActor(), pageable, projectId, requesterOnly).map {
                 TransferResponse.from(it)
             }
         )

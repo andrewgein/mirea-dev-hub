@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import ProjectTransferPanel from './ProjectTransferPanel.vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { projectApi } from '@/entities/project/api'
 import { usePermissions } from '@/entities/access/access'
@@ -94,5 +95,6 @@ async function apply(archive = false) {
       <div v-else class="space-y-3"><p class="text-sm">Подтвердите архивирование проекта.</p><div class="flex gap-2"><Button variant="destructive" :disabled="saving || dirty" @click="apply(true)">Подтвердить</Button><Button variant="outline" :disabled="saving" @click="confirming = false">Отмена</Button></div></div>
       <p v-if="dirty" class="mt-2 text-xs text-muted-foreground">Сначала сохраните или отмените изменения.</p>
     </CardContent></Card>
+    <ProjectTransferPanel v-if="project" :key="project.id" :project="project" mode="owner" />
   </section>
 </template>

@@ -71,7 +71,7 @@ const { data: session } = useSession(
             <DropdownMenuItem v-if="session?.roles.includes('ADMIN')" as-child>
               <RouterLink to="/admin/accounts">Управление аккаунтами</RouterLink>
             </DropdownMenuItem>
-            <DropdownMenuItem as-child><RouterLink to="/transfers">Передача проектов</RouterLink></DropdownMenuItem>
+            <DropdownMenuItem v-if="session?.roles.includes('ADMIN')" as-child><RouterLink to="/transfers">Заявки на передачу</RouterLink></DropdownMenuItem>
             <DropdownMenuItem as-child>
               <NotificationBell v-if="session?.username && route.path !== '/register'" :account-key="session.username" />
             </DropdownMenuItem>
