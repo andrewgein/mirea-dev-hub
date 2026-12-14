@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { KeyRound, Copy, Check, LoaderCircle } from 'lucide-vue-next'
-import { api, ApiError } from '../../shared/api/client'
+import { ApiError } from '@/shared/api/client'
+import { repositoryApi } from '@/entities/repository/api'
+import type { GitCredentials } from '@/entities/repository/types'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -16,10 +18,6 @@ import {
   AlertDescription,
 } from '@/components/ui/alert'
 
-interface GitCredentials {
-  username: string
-  password: string
-}
 
 const credentials = ref<GitCredentials | null>(null)
 const confirming = ref(false)
@@ -36,13 +34,7 @@ async function rotatePassword() {
   credentials.value = null
 
   try {
-    credentials.value = await api<GitCredentials>(
-      '/repositories/credentials/rotate',
-      {
-        method: 'POST',
-        cache: 'no-store',
-      },
-    )
+    credentials.value = await repositoryApi.rotateCredentials()
 
     confirming.value = false
   } catch (err) {
