@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { ArrowRight, UserRoundPlus } from 'lucide-vue-next'
-import { api, ApiError } from '../../shared/api/client'
+import { ApiError } from '@/shared/api/client'
+import { accountApi } from '@/entities/account/api'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -20,13 +21,10 @@ async function register() {
   message.value = ''
   submitting.value = true
   try {
-    await api('/auth/register', {
-      method: 'POST',
-      body: JSON.stringify({
-        username: username.value,
-        password: password.value,
-        email: email.value,
-      }),
+    await accountApi.register({
+      username: username.value,
+      password: password.value,
+      email: email.value,
     })
     message.value = 'Аккаунт создан. Профиль готовится; можно войти через университетский аккаунт.'
   } catch (err) {
@@ -53,11 +51,11 @@ async function register() {
         <form class="space-y-5" @submit.prevent="register">
           <div class="space-y-2">
             <Label for="username">Имя пользователя</Label>
-            <Input id="username" v-model="username" autocomplete="username" required />
+            <Input id="username" v-model="username" autocomplete="username" minlength="3" maxlength="32" pattern="[a-zA-Z0-9]([a-zA-Z0-9_]|-){2,31}" required />
           </div>
           <div class="space-y-2">
             <Label for="email">Email</Label>
-            <Input id="email" v-model="email" type="email" autocomplete="email" required />
+            <Input id="email" v-model="email" type="email" autocomplete="email" maxlength="254" required />
           </div>
           <div class="space-y-2">
             <Label for="password">Пароль</Label>
@@ -67,6 +65,7 @@ async function register() {
               type="password"
               autocomplete="new-password"
               minlength="12"
+              maxlength="72"
               required
             />
             <p class="text-xs text-muted-foreground">Не менее 12 символов</p>

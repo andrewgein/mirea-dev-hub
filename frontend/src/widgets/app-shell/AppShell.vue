@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { Building2, ChevronDown, FolderKanban, LogOut, UserRound } from 'lucide-vue-next'
 import { useSession } from '../../entities/session/session'
@@ -13,7 +14,9 @@ import {
 } from '@/components/ui/dropdown-menu'
 
 const route = useRoute()
-const { data: session } = useSession()
+const { data: session } = useSession(
+  computed(() => route.path !== '/register'),
+)
 
 const navItems = [
   { label: 'Реестр проектов', to: '/projects', icon: FolderKanban },
@@ -91,6 +94,9 @@ function isNavActive(to: string) {
                 <FolderKanban class="mr-2 size-4" aria-hidden="true" />
                 Пароль Git
               </RouterLink>
+            </DropdownMenuItem>
+            <DropdownMenuItem v-if="session?.roles.includes('ADMIN')" as-child>
+              <RouterLink to="/admin/accounts">Управление аккаунтами</RouterLink>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem as-child>

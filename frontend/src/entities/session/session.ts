@@ -1,16 +1,12 @@
 import { useQuery } from '@tanstack/vue-query'
-import { api } from '../../shared/api/client'
+import type { MaybeRef } from 'vue'
+import { accountApi } from '../account/api'
 
-export interface Session {
-  authenticated: boolean
-  username?: string
-  roles?: string[]
-}
-
-export function useSession() {
+export function useSession(enabled: MaybeRef<boolean> = true) {
   return useQuery({
     queryKey: ['session'],
-    queryFn: () => api<Session>('/auth/me'),
+    queryFn: accountApi.getMe,
+    enabled,
     retry: false,
   })
 }
