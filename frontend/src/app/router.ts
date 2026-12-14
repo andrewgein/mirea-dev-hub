@@ -12,9 +12,16 @@ const routes: RouteRecordRaw[] = [
     component: () => import('../pages/projects/ProjectOverviewPage.vue'),
     children: [
       { path: '', component: () => import('../pages/projects/ProjectSummaryPage.vue') },
-      { path: 'requirements', component: () => import('../pages/projects/RequirementsPage.vue') },
-      { path: 'assessments', component: () => import('../pages/projects/AssessmentsPage.vue') },
-      { path: 'implementation', component: () => import('../pages/projects/ImplementationPage.vue') },
+      {
+        path: 'implementation',
+        component: () => import('../pages/projects/ProjectImplementationPage.vue'),
+        children: [
+          { path: '', component: () => import('../pages/projects/RequirementsPage.vue') },
+          { path: 'requirements', component: () => import('../pages/projects/RequirementsPage.vue') },
+          { path: 'assessments', component: () => import('../pages/projects/AssessmentsPage.vue') },
+          { path: 'history', component: () => import('../pages/projects/ImplementationPage.vue') },
+        ],
+      },
       { path: 'members', component: () => import('../pages/projects/MembersPage.vue') },
       { path: 'settings', component: () => import('../pages/projects/ProjectSettingsPage.vue') },
     ],

@@ -23,7 +23,7 @@ const { data, isPending, error, refetch } = useImplementation(toRef(props, 'proj
       <template v-else-if="data">
         <Badge variant="secondary" class="whitespace-normal">{{ implementationStatusLabels[data.status] }}</Badge>
         <p v-if="data.updatedAt" class="text-muted-foreground">Обновлено: {{ new Date(data.updatedAt).toLocaleString('ru-RU') }}</p>
-        <Button as-child variant="outline" size="sm" class="w-full"><RouterLink :to="`/projects/${projectId}/implementation`">Подробнее</RouterLink></Button>
+        <Button as-child variant="outline" size="sm" class="w-full"><RouterLink :to="`/projects/${projectId}/implementation/history`">Подробнее</RouterLink></Button>
       </template>
     </CardContent>
   </Card>

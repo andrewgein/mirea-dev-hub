@@ -3,7 +3,7 @@ import TransferProjectLink from './TransferProjectLink.vue'
 import { computed } from 'vue'
 import ImplementationStatusCard from './ImplementationStatusCard.vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
-import { Building2, Code, GitBranch, GitCommitHorizontal, GitPullRequest, CircleDot, Settings2, UsersRound } from 'lucide-vue-next'
+import { ClipboardCheck, Code, GitBranch, GitCommitHorizontal, GitPullRequest, CircleDot, Settings2, UsersRound } from 'lucide-vue-next'
 import { useProject } from '@/entities/project/project'
 import { usePermissions } from '@/entities/access/access'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -20,9 +20,7 @@ const tabs = [
   { label: 'Коммиты', suffix: '', gitTab: 'commits', icon: GitCommitHorizontal },
   { label: 'Issues', suffix: '', gitTab: 'issues', icon: CircleDot },
   { label: 'Pull Requests', suffix: '', gitTab: 'pulls', icon: GitPullRequest },
-  { label: 'Требования', suffix: 'requirements', icon: GitPullRequest },
-  { label: 'Заключения', suffix: 'assessments', icon: Building2 },
-  { label: 'Внедрение', suffix: 'implementation', icon: Building2 },
+  { label: 'Внедрение', suffix: 'implementation', icon: ClipboardCheck },
   { label: 'Участники', suffix: 'members', icon: UsersRound },
   { label: 'Настройки', suffix: 'settings', icon: Settings2 },
 ] as const
