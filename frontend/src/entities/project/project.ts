@@ -1,37 +1,26 @@
 import { useQuery } from '@tanstack/vue-query'
-import { api } from '../../shared/api/client'
+import { computed, toValue, type MaybeRefOrGetter } from 'vue'
+import { projectApi } from './api'
+import type { ProjectListParams } from './types'
 
-export interface Project {
-  id: string
-  name: string
-  description?: string
-  status?: string
-  type?: string
-  visibility?: string
-  implementationStatus?: string
-  ownerUsername?: string
-}
+export type { Project, ProjectPage } from './types'
 
-export interface ProjectPage {
-  content: Project[]
-  page: {
-    number: number
-    size: number
-    totalElements: number
-    totalPages: number
-  }
-}
-
-export function useProjects(path = '/projects') {
+export function useProjects(
+  path: MaybeRefOrGetter<'/projects' | '/projects/owned'> = '/projects',
+  params: MaybeRefOrGetter<ProjectListParams> = {},
+) {
   return useQuery({
-    queryKey: ['projects', path],
-    queryFn: () => api<ProjectPage | Project[]>(path),
+    queryKey: computed(() => ['projects', toValue(path), toValue(params)]),
+    queryFn: () => toValue(path) === '/projects/owned'
+      ? projectApi.getOwned(toValue(params))
+      : projectApi.getAll(toValue(params)),
   })
 }
 
-export function useProject(id: string) {
+export function useProject(id: MaybeRefOrGetter<string>) {
   return useQuery({
-    queryKey: ['project', id],
-    queryFn: () => api<Project>(`/projects/${id}`),
+    queryKey: computed(() => ['project', toValue(id)]),
+    queryFn: () => projectApi.getById(toValue(id)),
+    enabled: computed(() => Boolean(toValue(id))),
   })
 }
