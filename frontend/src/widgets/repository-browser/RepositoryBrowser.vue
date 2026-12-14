@@ -12,11 +12,11 @@ import RepositoryTreeNode from './RepositoryTreeNode.vue'
 import RepositoryFileViewer from './RepositoryFileViewer.vue'
 import RepositoryReadme from './RepositoryReadme.vue'
 
-const props = defineProps<{ repositoryId: string; repositoryName: string }>()
+const props = defineProps<{ repositoryId: string; repositoryName: string; overview?: boolean }>()
 const route = useRoute()
 const router = useRouter()
 const client = useQueryClient()
-const queryValue = (key: string) => typeof route.query[key] === 'string' ? route.query[key] as string : ''
+const queryValue = (key: string) => !props.overview && typeof route.query[key] === 'string' ? route.query[key] as string : ''
 const browser = useQuery({
   queryKey: computed(() => ['repository', props.repositoryId, 'browser']),
   queryFn: () => repositoryApi.getBrowser(props.repositoryId), retry: false, staleTime: 15_000,
@@ -65,7 +65,18 @@ const readme = useQuery({
 const { data: readmeFile, error: readmeError, isPending: readmePending } = readme
 const crumbs = computed(() => currentPath.value.split('/').filter(Boolean).map((name, index, parts) => ({ name, path: parts.slice(0, index + 1).join('/') })))
 function navigate(path: string, file = false, branch = gitRef.value) {
-  void router.push({ query: { ...route.query, repository: props.repositoryId, ref: branch || undefined, path: path || undefined, file: file ? '1' : undefined } })
+  const query = {
+    ...(props.overview ? {} : route.query),
+    repository: props.repositoryId,
+    ref: branch || undefined,
+    path: path || undefined,
+    file: file ? '1' : undefined,
+  }
+  if (props.overview) {
+    void router.push({ path: `/projects/${encodeURIComponent(String(route.params.id))}/repositories`, query })
+  } else {
+    void router.push({ query })
+  }
 }
 function open(entry: RepositoryEntry) { navigate(entry.path, entry.type !== 'dir') }
 function changeBranch(event: Event) { navigate('', false, (event.target as HTMLSelectElement).value) }
