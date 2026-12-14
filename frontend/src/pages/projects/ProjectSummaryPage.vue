@@ -44,7 +44,7 @@ const detail = useQuery({
   retry: false,
   refetchInterval: 5000,
 })
-const { data: repo, error: repoError, isFetching: repoFetching } = detail
+const { data: repo, error: repoError } = detail
 const current = computed(() => selected.value ? (repo.value?.id === selectedId.value ? repo.value : selected.value) : undefined)
 const ready = computed(() => canRead.value && current.value?.status === 'READY')
 const tabs = [
@@ -73,9 +73,6 @@ function openRepository(event: Event) {
   void router.push({ query: { repository: id === defaultRepository.value?.id ? undefined : id } })
 }
 watch(tab, () => { page.value = 1; number.value = null; showDiff.value = false; error.value = ''; message.value = '' })
-function changeTab(value: Tab) {
-  void router.push({ query: { ...route.query, tab: value === 'code' ? undefined : value } })
-}
 function changePage(value: number) { page.value = value; number.value = null; showDiff.value = false }
 function openPull(value: number) { number.value = value; showDiff.value = false; error.value = ''; message.value = '' }
 
@@ -167,29 +164,31 @@ async function mergePull() {
     <Card v-if="canRead && !permissionsLoading && !permissionsError && !listError && current" class="min-w-0">
       <CardContent class="min-w-0 space-y-4">
         <Alert v-if="repoError" variant="destructive"><AlertDescription>{{ repoError.message }}</AlertDescription></Alert>
-        <details v-if="current.cloneUrl && tab === 'code'" class="space-y-2">
-          <summary class="w-fit cursor-pointer text-sm font-medium">Клонировать</summary>
-          <div class="flex flex-wrap items-center gap-2">
-            <code class="min-w-0 flex-1 break-all rounded-md border bg-muted/50 p-2 text-xs">{{ current.cloneUrl }}</code>
-            <Button variant="outline" size="sm" @click="copyClone">{{ copied ? 'Скопировано' : 'Копировать' }}</Button>
-          </div>
-          <code class="block break-all text-xs">git clone {{ current.cloneUrl }}</code>
-          <RouterLink class="text-sm text-primary underline" to="/settings/git">Управление паролем Git</RouterLink>
-        </details>
         <p v-if="!ready" class="text-sm text-muted-foreground">{{ repositoryStatusLabels[current.status] }}</p>
         <template v-else>
-          <div class="flex flex-wrap gap-2 border-b pb-3">
-            <Button v-for="item in tabs" :key="item.id" size="sm" :variant="tab === item.id ? 'default' : 'outline'" :disabled="busy" @click="changeTab(item.id)">{{ item.label }}</Button>
-            <Button v-if="tab !== 'code'" variant="ghost" size="sm" :disabled="repoFetching" @click="activeQuery.refetch()">Обновить</Button>
-          </div>
-          <RepositoryBrowser v-if="tab === 'code'" :key="current.id" :repository-id="current.id" :repository-name="current.name" />
+          <RepositoryBrowser v-if="tab === 'code'" :key="current.id" :repository-id="current.id" :repository-name="current.name">
+            <template #actions>
+              <details v-if="current.cloneUrl" class="relative">
+                <summary class="cursor-pointer list-none rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted/50">Клонировать</summary>
+                <div class="absolute right-0 z-20 mt-2 w-72 max-w-[80vw] space-y-3 rounded-md border bg-popover p-3 text-popover-foreground shadow-sm sm:w-96">
+                  <Label>HTTPS</Label>
+                  <div class="flex items-center gap-2">
+                    <code class="min-w-0 flex-1 break-all rounded border p-2 text-xs">{{ current.cloneUrl }}</code>
+                    <Button variant="outline" size="sm" @click="copyClone">{{ copied ? 'Скопировано' : 'Копировать' }}</Button>
+                  </div>
+                  <code class="block break-all text-xs">git clone {{ current.cloneUrl }}</code>
+                  <RouterLink class="text-sm text-primary hover:underline" to="/settings/git">Пароль Git</RouterLink>
+                </div>
+              </details>
+            </template>
+          </RepositoryBrowser>
           <template v-else>
           <p v-if="itemsLoading" class="text-sm text-muted-foreground">Загрузка…</p>
           <Alert v-else-if="itemsError" variant="destructive"><AlertDescription>{{ itemsError.message }}</AlertDescription></Alert>
           <p v-else-if="!itemCount" class="text-sm text-muted-foreground">На этой странице нет записей.</p>
           <div v-else-if="tab === 'branches'" class="divide-y rounded-md border">
             <div v-for="item in branchItems" :key="item.name" class="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
-              <span class="break-all font-medium">{{ item.name }}</span><code>{{ short(item.commit) }}</code><Badge v-if="item.protected" variant="secondary">Защищена</Badge>
+              <RouterLink :to="{ query: { repository: selectedId, ref: item.name } }" class="break-all font-medium hover:underline">{{ item.name }}</RouterLink><code>{{ short(item.commit) }}</code><Badge v-if="item.protected" variant="secondary">Защищена</Badge>
             </div>
           </div>
           <div v-else-if="tab === 'commits'" class="divide-y rounded-md border">
@@ -208,7 +207,7 @@ async function mergePull() {
               <span class="break-words font-medium">#{{ item.number }} {{ item.title }}</span><Badge variant="secondary">{{ item.merged ? 'Объединён' : item.state }}</Badge>
             </button>
           </div>
-          <div class="flex items-center justify-between gap-2 text-sm">
+          <div v-if="page > 1 || itemCount >= 20" class="flex items-center justify-between gap-2 text-sm">
             <Button variant="outline" size="sm" :disabled="busy || page <= 1" @click="changePage(page - 1)">Назад</Button>
             <span>Страница {{ page }}</span>
             <Button variant="outline" size="sm" :disabled="busy || itemsLoading || !!itemsError || itemCount < 20" @click="changePage(page + 1)">Далее</Button>

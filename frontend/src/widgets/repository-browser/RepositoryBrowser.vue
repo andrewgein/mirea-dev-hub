@@ -85,8 +85,8 @@ function changeBranch(event: Event) { navigate('', false, (event.target as HTMLS
     <p v-if="infoPending" class="text-sm text-muted-foreground">Загрузка репозитория…</p>
     <Alert v-else-if="infoError" variant="destructive"><AlertDescription>{{ infoError.message }} <Button size="sm" variant="ghost" @click="browser.refetch()">Повторить</Button></AlertDescription></Alert>
     <template v-else-if="info">
-      <div v-if="!info.empty" class="flex min-w-0 flex-wrap items-center gap-2">
-        <template>
+      <div v-if="!info.empty || $slots.actions" class="flex min-w-0 flex-wrap items-center gap-2">
+        <template v-if="!info.empty">
           <label class="flex min-w-0 items-center gap-2 rounded-md border px-2 py-1.5 text-sm">
             <GitBranch class="size-4 shrink-0" />
             <select class="max-w-48 bg-background outline-none" :value="gitRef" aria-label="Ветка репозитория" @change="changeBranch">
@@ -97,6 +97,7 @@ function changeBranch(event: Event) { navigate('', false, (event.target as HTMLS
           <button v-if="hasNextPage" type="button" class="text-xs text-muted-foreground hover:text-foreground disabled:opacity-50" :disabled="isFetchingNextPage" @click="fetchNextPage()">{{ isFetchingNextPage ? 'Загрузка…' : 'Ещё ветки' }}</button>
           <span v-if="branchError" class="text-xs text-destructive">Не удалось загрузить список веток</span>
         </template>
+        <div v-if="$slots.actions" class="ml-auto shrink-0"><slot name="actions" /></div>
       </div>
       <p v-if="info.empty" class="rounded-md border p-4 text-sm text-muted-foreground">Репозиторий пуст. Сделайте первый commit и push, затем обновите страницу.</p>
       <p v-else-if="!gitRef" class="text-sm text-muted-foreground">Выберите ветку для просмотра файлов.</p>
