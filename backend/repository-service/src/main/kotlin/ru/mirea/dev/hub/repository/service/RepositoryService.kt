@@ -7,6 +7,10 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import ru.mirea.dev.hub.contracts.ProjectEvent
+import ru.mirea.dev.hub.controller.dto.RepositoryBrowserResponse
+import ru.mirea.dev.hub.controller.dto.RepositoryEntryResponse
+import ru.mirea.dev.hub.controller.dto.RepositoryFileResponse
+import org.springframework.web.client.RestClientResponseException
 import ru.mirea.dev.hub.repository.GiteaAccountRepository
 import ru.mirea.dev.hub.client.AccessClient
 import ru.mirea.dev.hub.client.GiteaClient
@@ -117,6 +121,80 @@ class RepositoryService(
         }
         accessClient.requirePermission(gitRepository.projectId, ProjectPermission.READ_REPOSITORY)
         return gitRepository
+    }
+
+    fun getBrowser(id: UUID): RepositoryBrowserResponse {
+        val repo = getReadyRepository(id)
+        val remote = giteaClient.findRepository(repo.ownerUsername, repo.name)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Git repository not found")
+        return RepositoryBrowserResponse(remote.defaultBranch?.takeIf { it.isNotBlank() }, remote.empty)
+    }
+
+    fun getTree(id: UUID, ref: String, path: String): List<RepositoryEntryResponse> {
+        val repo = getReadyRepository(id)
+        validateBrowserInput(ref, path, true)
+        val response = readGitea { giteaClient.getContents(repo.ownerUsername, repo.name, ref, path) }
+        val entries = response.path("dir_contents")
+        if (!entries.isArray) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Path is not a directory")
+        }
+        return entries.map { toEntry(it) }.sortedWith(
+            compareBy<RepositoryEntryResponse> { it.type != "dir" }.thenBy { it.name.lowercase(Locale.ROOT) }.thenBy { it.name }
+        )
+    }
+
+    fun getFile(id: UUID, ref: String, path: String): RepositoryFileResponse {
+        val repo = getReadyRepository(id)
+        validateBrowserInput(ref, path, false)
+        val response = readGitea { giteaClient.getContents(repo.ownerUsername, repo.name, ref, path) }
+        val node = response.path("file_contents")
+        if (!node.isObject) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Path is not a file")
+        }
+        val entry = toEntry(node)
+        if (entry.type != "file") return RepositoryFileResponse(entry, null, "UNSUPPORTED_TYPE")
+        if (entry.size > RepositoryPreview.MAX_BYTES) return RepositoryFileResponse(entry, null, "TOO_LARGE")
+        if (!entry.sha.matches(Regex("[0-9a-fA-F]{40}|[0-9a-fA-F]{64}"))) {
+            throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "Invalid Git blob SHA")
+        }
+        // Fetch by immutable SHA, not a mutable branch or a URL supplied by Gitea.
+        val blob = readGitea { giteaClient.getBlob(repo.ownerUsername, repo.name, entry.sha) }
+        if (blob.path("size").asLong(entry.size) > RepositoryPreview.MAX_BYTES) {
+            return RepositoryFileResponse(entry, null, "TOO_LARGE")
+        }
+        if (blob.path("encoding").asText() != "base64" || !blob.path("content").isTextual) {
+            return RepositoryFileResponse(entry, null, "UNAVAILABLE")
+        }
+        val content = RepositoryPreview.decode(blob.path("content").asText())
+        return RepositoryFileResponse(entry, content, if (content == null) "BINARY" else null)
+    }
+
+    private fun validateBrowserInput(ref: String, path: String, allowRoot: Boolean) {
+        if (!RepositoryPreview.validRef(ref) || !RepositoryPreview.validPath(path, allowRoot)) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid Git ref or path")
+        }
+    }
+
+    private fun toEntry(node: JsonNode): RepositoryEntryResponse {
+        return RepositoryEntryResponse(
+            name = node.path("name").asText(),
+            path = node.path("path").asText(),
+            type = node.path("type").asText(),
+            sha = node.path("sha").asText(),
+            size = node.path("size").asLong()
+        )
+    }
+
+    private fun <T> readGitea(operation: () -> T): T {
+        return try {
+            operation()
+        } catch (exception: RestClientResponseException) {
+            when (exception.statusCode.value()) {
+                404 -> throw ResponseStatusException(HttpStatus.NOT_FOUND, "Git ref or path not found")
+                409 -> throw ResponseStatusException(HttpStatus.CONFLICT, "Git repository or ref is not ready")
+                else -> throw exception
+            }
+        }
     }
 
     fun getBranches(id: UUID, page: Int): List<Map<String, Any?>> {

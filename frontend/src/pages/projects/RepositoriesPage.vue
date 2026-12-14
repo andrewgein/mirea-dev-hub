@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import RepositoryBrowser from '@/widgets/repository-browser/RepositoryBrowser.vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { usePermissions } from '@/entities/access/access'
 import { repositoryApi } from '@/entities/repository/api'
@@ -14,6 +15,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 
 const route = useRoute()
+const router = useRouter()
 const projectId = computed(() => String(route.params.id ?? ''))
 const client = useQueryClient()
 const { hasPermission, isPending: permissionsLoading, error: permissionsError } = usePermissions(projectId)
@@ -28,24 +30,34 @@ const list = useQuery({
   retry: false,
 })
 const { data: repositories, isPending: listLoading, error: listError } = list
-const selectedId = ref('')
+const selectedId = computed<string>({
+  get: () => typeof route.query.repository === 'string' ? route.query.repository : (repositories.value?.[0]?.id ?? ''),
+  set: (value) => { void router.push({ query: { ...route.query, repository: value || undefined, ref: undefined, path: undefined, file: undefined } }) },
+})
+watch(repositories, (items) => {
+  if (items?.length && typeof route.query.repository !== 'string') {
+    void router.replace({ query: { ...route.query, repository: items[0]!.id } })
+  }
+}, { immediate: true })
 const selected = computed(() => repositories.value?.find(r => r.id === selectedId.value))
 const detail = useQuery({
   queryKey: computed(() => ['repository', selectedId.value]),
   queryFn: () => repositoryApi.getById(selectedId.value),
-  enabled: computed(() => canRead.value && Boolean(selectedId.value)),
+  enabled: computed(() => canRead.value && Boolean(selected.value)),
   retry: false,
   refetchInterval: 5000,
 })
 const { data: repo, error: repoError, isFetching: repoFetching } = detail
-const current = computed(() => repo.value ?? selected.value)
+const current = computed(() => selected.value ? (repo.value?.id === selectedId.value ? repo.value : selected.value) : undefined)
 const ready = computed(() => canRead.value && current.value?.status === 'READY')
 const tabs = [
+  { id: 'code', label: 'Код' },
   { id: 'branches', label: 'Ветки' }, { id: 'commits', label: 'Коммиты' },
   { id: 'issues', label: 'Issues' }, { id: 'pulls', label: 'Pull Requests' },
 ] as const
 type Tab = typeof tabs[number]['id']
-const tab = ref<Tab>('branches')
+type DataTab = Exclude<Tab, 'code'>
+const tab = ref<Tab>('code')
 const page = ref(1)
 const number = ref<number | null>(null)
 const showDiff = ref(false)
@@ -59,14 +71,14 @@ const validName = computed(() => /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(name.v
 const validPr = computed(() => !!prForm.value.title.trim() && !!prForm.value.head.trim() && !!prForm.value.base.trim() && prForm.value.head.trim() !== prForm.value.base.trim() && !prForm.value.head.includes(':'))
 
 watch(projectId, () => { selectedId.value = ''; name.value = ''; error.value = ''; message.value = '' })
-watch(selectedId, () => { tab.value = 'branches'; page.value = 1; number.value = null; showDiff.value = false; copied.value = false; prForm.value = { title: '', body: '', head: '', base: 'main' } })
-function openRepository(item: Repository) { selectedId.value = item.id; error.value = ''; message.value = '' }
+watch(selectedId, () => { tab.value = 'code'; page.value = 1; number.value = null; showDiff.value = false; copied.value = false; prForm.value = { title: '', body: '', head: '', base: 'main' } })
+function openRepository(item: Repository) { if (selectedId.value !== item.id) selectedId.value = item.id; else { tab.value = 'code'; void router.push({ query: { ...route.query, repository: item.id, ref: undefined, path: undefined, file: undefined } }) }; error.value = ''; message.value = '' }
 function changeTab(value: Tab) { tab.value = value; page.value = 1; number.value = null; showDiff.value = false; error.value = ''; message.value = '' }
 function changePage(value: number) { page.value = value; number.value = null; showDiff.value = false }
 function openPull(value: number) { number.value = value; showDiff.value = false; error.value = ''; message.value = '' }
 
-const key = (kind: Tab) => computed(() => ['repository', selectedId.value, kind, page.value])
-const enabled = (kind: Tab) => computed(() => ready.value && tab.value === kind)
+const key = (kind: DataTab) => computed(() => ['repository', selectedId.value, kind, page.value])
+const enabled = (kind: DataTab) => computed(() => ready.value && tab.value === kind)
 const branches = useQuery({ queryKey: key('branches'), queryFn: () => repositoryApi.getBranches(selectedId.value, page.value), enabled: enabled('branches'), retry: false })
 const commits = useQuery({ queryKey: key('commits'), queryFn: () => repositoryApi.getCommits(selectedId.value, page.value), enabled: enabled('commits'), retry: false })
 const issues = useQuery({ queryKey: key('issues'), queryFn: () => repositoryApi.getIssues(selectedId.value, page.value), enabled: enabled('issues'), retry: false })
@@ -75,7 +87,7 @@ const { data: branchItems } = branches
 const { data: commitItems } = commits
 const { data: issueItems } = issues
 const { data: pullItems } = pulls
-const activeQuery = computed(() => ({ branches, commits, issues, pulls })[tab.value])
+const activeQuery = computed(() => ({ branches, commits, issues, pulls })[tab.value === 'code' ? 'branches' : tab.value])
 const itemsLoading = computed(() => activeQuery.value.isPending.value)
 const itemsError = computed(() => activeQuery.value.error.value)
 const itemCount = computed(() => activeQuery.value.data.value?.length ?? 0)
@@ -192,8 +204,10 @@ async function mergePull() {
         <template v-else>
           <div class="flex flex-wrap gap-2 border-b pb-3">
             <Button v-for="item in tabs" :key="item.id" size="sm" :variant="tab === item.id ? 'default' : 'outline'" :disabled="busy" @click="changeTab(item.id)">{{ item.label }}</Button>
-            <Button variant="ghost" size="sm" :disabled="repoFetching" @click="activeQuery.refetch()">Обновить</Button>
+            <Button v-if="tab !== 'code'" variant="ghost" size="sm" :disabled="repoFetching" @click="activeQuery.refetch()">Обновить</Button>
           </div>
+          <RepositoryBrowser v-if="tab === 'code'" :key="current.id" :repository-id="current.id" :repository-name="current.name" />
+          <template v-else>
           <p v-if="itemsLoading" class="text-sm text-muted-foreground">Загрузка…</p>
           <Alert v-else-if="itemsError" variant="destructive"><AlertDescription>{{ itemsError.message }}</AlertDescription></Alert>
           <p v-else-if="!itemCount" class="text-sm text-muted-foreground">На этой странице нет записей.</p>
@@ -252,6 +266,7 @@ async function mergePull() {
               </div>
               <Button type="submit" :disabled="busy || !validPr">Создать Pull Request</Button>
             </form>
+          </template>
           </template>
         </template>
       </CardContent>

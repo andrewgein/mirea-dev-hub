@@ -10,6 +10,20 @@ export interface Repository {
   createdAt: string
 }
 
+export interface RepositoryBrowserInfo { defaultBranch: string | null; empty: boolean }
+export interface RepositoryEntry {
+  name: string
+  path: string
+  type: string
+  sha: string
+  size: number
+}
+export interface RepositoryFile {
+  entry: RepositoryEntry
+  content: string | null
+  unavailableReason: 'TOO_LARGE' | 'BINARY' | 'UNSUPPORTED_TYPE' | 'UNAVAILABLE' | null
+}
+
 export interface CreateRepositoryRequest { name: string }
 export interface GitCredentials { username: string; password: string }
 export interface Branch { name: string; commit: string; protected: boolean }

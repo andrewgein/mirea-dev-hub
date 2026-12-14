@@ -11,5 +11,9 @@ data class GiteaRepository(
     val description: String = "",
 
     @JsonProperty("private")
-    val privateRepository: Boolean
+    val privateRepository: Boolean,
+
+    @JsonProperty("default_branch")
+    val defaultBranch: String? = null,
+    val empty: Boolean = false
 )

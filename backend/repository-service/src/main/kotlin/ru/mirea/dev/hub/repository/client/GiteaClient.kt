@@ -241,6 +241,39 @@ class GiteaClient(
             .toBodilessEntity()
     }
 
+    fun getContents(owner: String, repository: String, ref: String, path: String): JsonNode {
+        return requireNotNull(
+            giteaRestClient.get()
+                .uri { builder ->
+                    val values = mutableMapOf<String, Any>("owner" to owner, "repo" to repository, "ref" to ref)
+                    builder.path("/repos/{owner}/{repo}/contents-ext")
+                    if (path.isNotEmpty()) {
+                        path.split('/').forEachIndexed { index, segment ->
+                            val key = "part$index"
+                            values[key] = segment
+                            builder.pathSegment("{$key}")
+                        }
+                    }
+                    builder.queryParam("ref", "{ref}").build(values)
+                }
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .header("Sudo", owner)
+                .retrieve()
+                .body(JsonNode::class.java)
+        )
+    }
+
+    fun getBlob(owner: String, repository: String, sha: String): JsonNode {
+        return requireNotNull(
+            giteaRestClient.get()
+                .uri("/repos/{owner}/{repo}/git/blobs/{sha}", owner, repository, sha)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .header("Sudo", owner)
+                .retrieve()
+                .body(JsonNode::class.java)
+        )
+    }
+
     private fun getRepositoryData(owner: String, repository: String, path: String, page: Int): JsonNode {
 
         return requireNotNull(

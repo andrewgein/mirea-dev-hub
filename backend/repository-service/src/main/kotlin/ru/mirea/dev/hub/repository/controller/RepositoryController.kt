@@ -42,6 +42,23 @@ class RepositoryController(
         return RepositoryResponse.from(repositoryService.findById(id))
     }
 
+    @GetMapping("/{id}/browser")
+    fun getBrowser(@PathVariable id: UUID) = repositoryService.getBrowser(id)
+
+    @GetMapping("/{id}/tree")
+    fun getTree(
+        @PathVariable id: UUID,
+        @RequestParam ref: String,
+        @RequestParam(defaultValue = "") path: String
+    ) = repositoryService.getTree(id, ref, path)
+
+    @GetMapping("/{id}/file")
+    fun getFile(
+        @PathVariable id: UUID,
+        @RequestParam ref: String,
+        @RequestParam path: String
+    ) = repositoryService.getFile(id, ref, path)
+
     @GetMapping("/{id}/branches")
     fun getBranches(
         @PathVariable id: UUID,
