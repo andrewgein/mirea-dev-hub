@@ -8,7 +8,6 @@ import { useProject } from '@/entities/project/project'
 import { usePermissions } from '@/entities/access/access'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 const route = useRoute()
 const id = computed(() => String(route.params.id))
@@ -58,16 +57,19 @@ function navigationTarget(tab: ProjectTab) {
     <div v-if="isLoading" class="space-y-4"><Skeleton class="h-5 w-48" /><Skeleton class="h-24 w-full" /><Skeleton class="h-12 w-full" /></div>
     <Alert v-else-if="error" variant="destructive"><AlertTitle>Не удалось загрузить проект</AlertTitle><AlertDescription>{{ error.message }}</AlertDescription></Alert>
     <template v-else-if="project">
-      <Tabs :model-value="activeNavigation" class="w-full min-w-0">
-        <TabsList variant="line" class="w-full justify-start overflow-x-auto">
-          <TabsTrigger v-for="tab in visibleTabs" :key="navigationValue(tab)" :value="navigationValue(tab)" as-child class="shrink-0">
-            <RouterLink :to="navigationTarget(tab)">
-              <component :is="tab.icon" class="mr-2 size-4" />
-              {{ !tab.suffix && !('gitTab' in tab) && !hasPermission('READ_REPOSITORY') ? 'Обзор' : tab.label }}
-            </RouterLink>
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <nav class="flex min-w-0 items-center gap-5 overflow-x-auto border-b border-border text-sm" aria-label="Разделы проекта">
+        <RouterLink
+          v-for="tab in visibleTabs"
+          :key="navigationValue(tab)"
+          :to="navigationTarget(tab)"
+          class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap border-b-2 px-1 pb-3 pt-1 font-medium transition-colors"
+          :class="activeNavigation === navigationValue(tab) ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'"
+          :aria-current="activeNavigation === navigationValue(tab) ? 'page' : undefined"
+        >
+          <component :is="tab.icon" class="mr-2 size-4" />
+          {{ !tab.suffix && !('gitTab' in tab) && !hasPermission('READ_REPOSITORY') ? 'Обзор' : tab.label }}
+        </RouterLink>
+      </nav>
       <div class="space-y-1">
         <h1 class="text-2xl font-semibold tracking-tight">{{ project.name }}</h1>
         <p v-if="project.description" class="max-w-3xl whitespace-pre-wrap text-sm text-muted-foreground">{{ project.description }}</p>
