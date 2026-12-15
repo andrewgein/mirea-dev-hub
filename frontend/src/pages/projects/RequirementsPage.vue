@@ -52,20 +52,23 @@ const { data: pull, isFetching: pullLoading, error: pullError, refetch: reloadPu
 const { data: repositories, isFetching: repositoriesLoading, error: repositoriesError } = useQuery({
   queryKey: computed(() => ['repositories', projectId.value]),
   queryFn: () => repositoryApi.getAll(projectId.value),
-  enabled: computed(() => canReview.value && hasPermission('READ_REPOSITORY')), retry: false, refetchInterval: 10000,
+  enabled: computed(() => canRead.value && hasPermission('READ_REPOSITORY')), retry: false, refetchInterval: 10000,
 })
 const readyRepositories = computed(() => repositories.value?.filter(repo => repo.status === 'READY') ?? [])
 const form = reactive({ repositoryId: '', title: '', description: '', mandatory: true })
 const showCreate = ref(false)
-const manualRepo = ref(false)
+const selectedRepositoryId = computed(() => {
+  if (!hasPermission('READ_REPOSITORY') || repositoriesError.value) return ''
+  if (readyRepositories.value.length === 1) return readyRepositories.value[0]?.id ?? ''
+  return readyRepositories.value.some(repo => repo.id === form.repositoryId) ? form.repositoryId : ''
+})
 const prNumber = ref('')
 const decision = ref<RequirementDecision | ''>('')
 const comment = ref('')
 const saving = ref(false)
 const error = ref('')
 const success = ref('')
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const canCreate = computed(() => canReview.value && uuidPattern.test(form.repositoryId.trim()) && !!form.title.trim() && form.title.length <= 255 && !!form.description.trim() && form.description.length <= 10000)
+const canCreate = computed(() => canReview.value && !!selectedRepositoryId.value && !!form.title.trim() && form.title.length <= 255 && !!form.description.trim() && form.description.length <= 10000)
 const canSubmit = computed(() => canWrite.value && !!selected.value && !detailError.value && ['OPEN', 'SUBMITTED'].includes(selected.value.status) && selected.value.issueNumber !== null)
 const validPr = computed(() => /^[1-9]\d*$/.test(prNumber.value) && Number.isSafeInteger(Number(prNumber.value)))
 const decisions = computed<RequirementDecision[]>(() => {
@@ -77,7 +80,7 @@ const decisions = computed<RequirementDecision[]>(() => {
 const canDecide = computed(() => !!decision.value && decisions.value.includes(decision.value) && comment.value.length <= 2000 && (decision.value === 'ACCEPT' || !!comment.value.trim()))
 const actionLabels: Record<string, string> = { CREATED: 'Создано', SUBMITTED: 'Отправлено на проверку', ACCEPT: 'Принято', RETURN: 'Возвращено', WAIVE: 'Снято' }
 function date(value: string) { return new Date(value).toLocaleString('ru-RU') }
-function resetCreate() { Object.assign(form, { repositoryId: '', title: '', description: '', mandatory: true }); showCreate.value = false; manualRepo.value = false }
+function resetCreate() { Object.assign(form, { repositoryId: '', title: '', description: '', mandatory: true }); showCreate.value = false }
 watch(projectId, () => { page.value = 0; selectedId.value = ''; resetCreate(); error.value = ''; success.value = '' })
 watch(selectedId, () => { historyPage.value = 0; prNumber.value = ''; decision.value = ''; comment.value = ''; error.value = ''; success.value = '' }, { flush: 'sync' })
 watch(decisions, options => { if (decision.value && !options.includes(decision.value)) decision.value = '' })
@@ -96,7 +99,7 @@ async function create() {
   const pid = projectId.value
   saving.value = true; error.value = ''; success.value = ''
   try {
-    const result = await reviewApi.createRequirement(pid, { repositoryId: form.repositoryId.trim(), title: form.title.trim(), description: form.description.trim(), mandatory: form.mandatory })
+    const result = await reviewApi.createRequirement(pid, { repositoryId: selectedRepositoryId.value, title: form.title.trim(), description: form.description.trim(), mandatory: form.mandatory })
     if (pid === projectId.value) { resetCreate(); page.value = 0; selectedId.value = result.id; success.value = 'Требование создано.' }
     await refresh(pid, result)
   } catch (err) { if (pid === projectId.value) error.value = err instanceof Error ? err.message : 'Не удалось создать требование.' }
@@ -148,15 +151,17 @@ async function decide() {
           <Alert v-if="error" variant="destructive"><AlertTitle>Ошибка</AlertTitle><AlertDescription>{{ error }}</AlertDescription></Alert>
           <Alert v-if="success"><AlertDescription>{{ success }}</AlertDescription></Alert>
           <form v-if="showCreate && canReview" class="space-y-3 rounded-lg border p-4" @submit.prevent="create">
-            <Label for="review-repo">Репозиторий</Label>
-            <select v-if="!manualRepo && hasPermission('READ_REPOSITORY')" id="review-repo" v-model="form.repositoryId" required class="h-9 w-full rounded-md border bg-background px-2 text-sm">
-              <option value="" disabled>Выберите готовый репозиторий</option>
-              <option v-for="repo in readyRepositories" :key="repo.id" :value="repo.id">{{ repo.name }}</option>
-            </select>
-            <Input v-else id="review-repo" v-model="form.repositoryId" required placeholder="UUID репозитория" />
-            <p v-if="repositoriesLoading && !manualRepo && hasPermission('READ_REPOSITORY')" class="text-xs text-muted-foreground">Загрузка репозиториев…</p>
-            <p v-if="repositoriesError" class="text-xs text-muted-foreground">{{ repositoriesError.message }}</p>
-            <label v-if="hasPermission('READ_REPOSITORY')" class="flex items-center gap-2 text-xs"><input v-model="manualRepo" type="checkbox" /> Ввести UUID вручную</label>
+            <p v-if="!hasPermission('READ_REPOSITORY')" class="text-sm text-muted-foreground">Нет доступа к репозиторию проекта.</p>
+            <Alert v-else-if="repositoriesError" variant="destructive"><AlertDescription>{{ repositoriesError.message }}</AlertDescription></Alert>
+            <p v-else-if="repositoriesLoading && !repositories" class="text-sm text-muted-foreground">Загрузка репозиториев…</p>
+            <p v-else-if="!readyRepositories.length" class="text-sm text-muted-foreground">В проекте пока нет готового репозитория.</p>
+            <template v-else-if="readyRepositories.length > 1">
+              <Label for="review-repo">Репозиторий</Label>
+              <select id="review-repo" v-model="form.repositoryId" required class="h-9 w-full rounded-md border bg-background px-2 text-sm">
+                <option value="" disabled>Выберите репозиторий</option>
+                <option v-for="repo in readyRepositories" :key="repo.id" :value="repo.id">{{ repo.name }}</option>
+              </select>
+            </template>
             <Label for="review-title">Название</Label><Input id="review-title" v-model="form.title" required maxlength="255" />
             <Label for="review-description">Описание</Label><Textarea id="review-description" v-model="form.description" required maxlength="10000" rows="4" />
             <label class="flex items-center gap-2 text-sm"><input v-model="form.mandatory" type="checkbox" /> Обязательное требование</label>
@@ -183,7 +188,7 @@ async function decide() {
           <Badge variant="secondary">{{ labels[selected.status] }}</Badge>
           <p class="whitespace-pre-wrap break-words text-sm">{{ selected.description }}</p>
           <p class="text-xs text-muted-foreground">{{ selected.mandatory ? 'Обязательное' : 'Необязательное' }} · Версия {{ selected.version }}</p>
-          <p class="break-all text-xs text-muted-foreground">Репозиторий: {{ selected.repositoryId }}</p>
+          <p v-if="hasPermission('READ_REPOSITORY') && (repositories?.length ?? 0) > 1" class="break-all text-xs text-muted-foreground">Репозиторий: {{ repositories?.find(repo => repo.id === selected?.repositoryId)?.name ?? 'Недоступен' }}</p>
           <p v-if="selected.decisionComment" class="whitespace-pre-wrap break-words rounded-md bg-muted p-3 text-sm">Решение: {{ selected.decisionComment }}</p>
           <div v-if="selected.pullRequestNumber !== null" class="space-y-2 rounded-md border p-3 text-sm">
             <div class="flex items-center justify-between gap-2"><p class="font-medium">Pull Request #{{ selected.pullRequestNumber }}</p><Button v-if="pullError" variant="ghost" size="sm" :disabled="pullLoading" @click="reloadPull()">Повторить</Button></div>
