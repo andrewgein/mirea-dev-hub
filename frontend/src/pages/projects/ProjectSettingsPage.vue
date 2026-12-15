@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
+import { useSession } from '@/entities/session/session'
 import ProjectTransferPanel from './ProjectTransferPanel.vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { projectApi } from '@/entities/project/api'
@@ -22,6 +23,20 @@ const { hasPermission, error: permissionsError } = usePermissions(id)
 const canEdit = computed(() => hasPermission('EDIT_PROJECT'))
 const canArchive = computed(() => hasPermission('ARCHIVE_PROJECT'))
 const canChangeVisibility = computed(() => hasPermission('CHANGE_VISIBILITY'))
+const { data: session } = useSession()
+const canTransfer = computed(() => Boolean(project.value && session.value &&
+  (project.value.ownerId === session.value.id || session.value.roles.includes('ADMIN'))))
+const settingsTabs = computed(() => [
+  { id: 'general', label: 'Основные', visible: true },
+  { id: 'transfer', label: 'Передача проекта', visible: canTransfer.value },
+  { id: 'archive', label: 'Архивирование', visible: canArchive.value },
+].filter(item => item.visible))
+const activeSettingsTab = computed(() =>
+  settingsTabs.value.find(item => item.id === route.query.section)?.id ?? 'general',
+)
+function settingsTarget(section: string) {
+  return { path: route.path, query: { ...route.query, section: section === 'general' ? undefined : section } }
+}
 const allowedStatuses = computed(() => canArchive.value ? projectStatuses : project.value?.status === 'ARCHIVED' ? ['ARCHIVED'] as const : projectStatuses.filter(s => s !== 'ARCHIVED'))
 const form = ref<UpdateProjectRequest | null>(null)
 const saving = ref(false)
@@ -71,8 +86,20 @@ async function apply(archive = false) {
 </script>
 
 <template>
-  <section class="space-y-5">
-    <Card><CardHeader><CardTitle>Настройки проекта</CardTitle><CardDescription>Основные сведения, статус и видимость</CardDescription></CardHeader><CardContent>
+  <section class="min-w-0 space-y-4">
+    <nav aria-label="Разделы настроек проекта" class="flex gap-5 overflow-x-auto border-b border-border">
+      <RouterLink
+        v-for="item in settingsTabs"
+        :key="item.id"
+        :to="settingsTarget(item.id)"
+        :aria-current="activeSettingsTab === item.id ? 'page' : undefined"
+        class="shrink-0 border-b-2 px-1 pb-2 text-sm font-medium transition-colors hover:text-foreground"
+        :class="activeSettingsTab === item.id ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground'"
+      >{{ item.label }}</RouterLink>
+    </nav>
+    <Alert v-if="error" variant="destructive"><AlertTitle>Ошибка</AlertTitle><AlertDescription>{{ error }}</AlertDescription></Alert>
+    <Alert v-if="message"><AlertDescription>{{ message }}</AlertDescription></Alert>
+    <Card v-if="activeSettingsTab === 'general'"><CardContent class="pt-5">
       <p v-if="isLoading" class="text-sm text-muted-foreground">Загрузка…</p>
       <Alert v-else-if="loadError" variant="destructive"><AlertTitle>Не удалось загрузить проект</AlertTitle><AlertDescription>{{ loadError.message }}</AlertDescription></Alert>
       <form v-else-if="form" class="space-y-4" @submit.prevent="apply()">
@@ -87,14 +114,15 @@ async function apply(archive = false) {
         </fieldset>
         <div class="flex flex-wrap gap-2"><Button type="submit" :disabled="saving || !canEdit || !dirty || !form.name.trim()">Сохранить</Button><Button type="button" variant="outline" :disabled="saving || !dirty" @click="reset">Отменить изменения</Button></div>
       </form>
-      <Alert v-if="error" variant="destructive" class="mt-4"><AlertTitle>Ошибка</AlertTitle><AlertDescription>{{ error }}</AlertDescription></Alert>
-      <Alert v-if="message" class="mt-4"><AlertDescription>{{ message }}</AlertDescription></Alert>
     </CardContent></Card>
-    <Card v-if="canArchive && project && project.status !== 'ARCHIVED'"><CardHeader><CardTitle>Архивирование</CardTitle><CardDescription>Перевод проекта в архив. Репозитории не удаляются этой операцией.</CardDescription></CardHeader><CardContent>
+    <template v-if="activeSettingsTab === 'archive' && canArchive && project">
+    <p v-if="project.status === 'ARCHIVED'" class="text-sm text-muted-foreground">Проект архивирован.</p>
+    <Card v-else><CardHeader><CardTitle>Архивирование</CardTitle><CardDescription>Перевод проекта в архив. Репозитории не удаляются этой операцией.</CardDescription></CardHeader><CardContent>
       <Button v-if="!confirming" variant="destructive" :disabled="saving || dirty" @click="confirming = true">Архивировать проект</Button>
       <div v-else class="space-y-3"><p class="text-sm">Подтвердите архивирование проекта.</p><div class="flex gap-2"><Button variant="destructive" :disabled="saving || dirty" @click="apply(true)">Подтвердить</Button><Button variant="outline" :disabled="saving" @click="confirming = false">Отмена</Button></div></div>
       <p v-if="dirty" class="mt-2 text-xs text-muted-foreground">Сначала сохраните или отмените изменения.</p>
     </CardContent></Card>
-    <ProjectTransferPanel v-if="project" :key="project.id" :project="project" mode="owner" />
+    </template>
+    <ProjectTransferPanel v-if="activeSettingsTab === 'transfer' && canTransfer && project" :key="project.id" :project="project" mode="owner" />
   </section>
 </template>
