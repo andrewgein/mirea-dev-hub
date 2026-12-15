@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import ProfileDisplayName from '@/entities/profile/ProfileDisplayName.vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useRoles } from '@/entities/session/roles'
 import { useProject } from '@/entities/project/project'
@@ -141,7 +142,7 @@ async function submit() {
               <div class="flex flex-wrap items-center gap-2 text-sm"><Badge variant="outline">{{ labels[item.previousStatus] }}</Badge><span aria-hidden="true">→</span><Badge variant="secondary">{{ labels[item.newStatus] }}</Badge></div>
               <p v-if="item.comment" class="whitespace-pre-wrap break-words text-sm">{{ item.comment }}</p>
               <p class="text-xs text-muted-foreground">{{ new Date(item.createdAt).toLocaleString('ru-RU') }} · версия {{ item.version }}</p>
-              <p class="break-all font-mono text-xs text-muted-foreground">Автор: {{ item.changedBy }}</p>
+              <p class="break-words text-xs text-muted-foreground">Автор: <ProfileDisplayName :user-id="item.changedBy" /></p>
             </div>
           </template>
           <div v-if="page > 0 || (history?.page.totalPages ?? 0) > 1" class="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm">

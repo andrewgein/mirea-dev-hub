@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import ProfileDisplayName from '@/entities/profile/ProfileDisplayName.vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useRoles } from '@/entities/session/roles'
 import { usePermissions } from '@/entities/access/access'
@@ -64,7 +65,7 @@ async function create() {
           </form>
 
           <Alert v-if="loadError" variant="destructive"><AlertDescription>{{ loadError.message }} <Button size="sm" variant="ghost" :disabled="loading" @click="refetch()">Повторить</Button></AlertDescription></Alert><p v-else-if="loading && !assessments" class="text-sm text-muted-foreground">Загрузка…</p><p v-else-if="!assessments?.content.length" class="text-sm text-muted-foreground">Заключений пока нет.</p>
-          <article v-for="item in assessments?.content ?? []" :key="item.id" class="space-y-2 border-b border-border py-3"><Badge variant="secondary">{{ labels[item.recommendation] }}</Badge><p class="whitespace-pre-wrap break-words text-sm">{{ item.comment }}</p><p class="text-xs text-muted-foreground">{{ new Date(item.createdAt).toLocaleString('ru-RU') }}</p><p class="break-all text-xs text-muted-foreground">Эксперт: {{ item.expertId }}</p></article>
+          <article v-for="item in assessments?.content ?? []" :key="item.id" class="space-y-2 border-b border-border py-3"><Badge variant="secondary">{{ labels[item.recommendation] }}</Badge><p class="whitespace-pre-wrap break-words text-sm">{{ item.comment }}</p><p class="text-xs text-muted-foreground">{{ new Date(item.createdAt).toLocaleString('ru-RU') }}</p><p class="break-all text-xs text-muted-foreground">Эксперт: <ProfileDisplayName :user-id="item.expertId" /></p></article>
           <div v-if="page > 0 || (assessments?.page.totalPages ?? 0) > 1" class="flex items-center justify-between gap-2 text-sm"><Button variant="outline" size="sm" :disabled="page === 0 || loading" @click="page--">Назад</Button><span>{{ page + 1 }} / {{ Math.max(1, assessments?.page.totalPages ?? 1) }}</span><Button variant="outline" size="sm" :disabled="!assessments || page + 1 >= assessments.page.totalPages || loading" @click="page++">Далее</Button></div>
         </template>
       </CardContent>
