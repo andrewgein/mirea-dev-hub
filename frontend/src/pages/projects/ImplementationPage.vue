@@ -64,10 +64,10 @@ const stageStep = computed(() => {
     default: return 0
   }
 })
-const stages = ['Рассмотрение', 'Пилотирование', 'Внедрение']
+const stages = ['Рассмотрение', 'Апробация', 'Внедрение']
 const actionLabels: Partial<Record<ImplementationStatus, string>> = {
   UNDER_REVIEW: 'Отправить на рассмотрение', CHANGES_REQUIRED: 'Вернуть на доработку',
-  READY_FOR_PILOT: 'Одобрить пилотирование', PILOT_IMPLEMENTATION: 'Начать пилотирование',
+  READY_FOR_PILOT: 'Одобрить апробацию', PILOT_IMPLEMENTATION: 'Начать апробацию',
   IMPLEMENTED: 'Подтвердить внедрение', REJECTED: 'Не одобрить проект',
 }
 const commentRequired = computed(() => requiresComment(target.value))

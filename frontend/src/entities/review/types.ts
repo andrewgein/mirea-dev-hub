@@ -75,6 +75,6 @@ export const decisionLabels: Record<RequirementDecision, string> = {
   ACCEPT: 'Принять', RETURN: 'Вернуть на доработку', WAIVE: 'Снять требование',
 }
 export const recommendationLabels: Record<ReviewRecommendation, string> = {
-  CHANGES_REQUIRED: 'Требуется доработка', RECOMMEND_PILOT: 'Рекомендовано к пилоту', REJECT: 'Не рекомендовано',
+  CHANGES_REQUIRED: 'Требуется доработка', RECOMMEND_PILOT: 'Рекомендовано к апробации', REJECT: 'Не рекомендовано',
 }
 export const recommendations = ['CHANGES_REQUIRED', 'RECOMMEND_PILOT', 'REJECT'] as const

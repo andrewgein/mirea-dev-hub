@@ -39,8 +39,8 @@ export const implementationStatusLabels: Record<ImplementationStatus, string> = 
   NOT_REVIEWED: 'Не рассматривался',
   UNDER_REVIEW: 'На рассмотрении',
   CHANGES_REQUIRED: 'Требуется доработка',
-  READY_FOR_PILOT: 'Готов к пилотированию',
-  PILOT_IMPLEMENTATION: 'Пилотное внедрение',
+  READY_FOR_PILOT: 'Готов к апробации',
+  PILOT_IMPLEMENTATION: 'На апробации',
   IMPLEMENTED: 'Внедрён',
   REJECTED: 'Не одобрен',
 }
