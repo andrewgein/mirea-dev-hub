@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { useSession } from '@/entities/session/session'
+import { useRoles } from '@/entities/session/roles'
 import { profileApi } from '@/entities/profile/api'
 import { projectApi } from '@/entities/project/api'
 import { transferApi } from '@/entities/transfer/api'
@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label'
 
 const props = defineProps<{ transfer: ProjectTransfer; showProject?: boolean }>()
 const client = useQueryClient()
-const { data: session } = useSession()
+const { data: session, isAdmin } = useRoles()
 const { data: requester } = useQuery({
   queryKey: computed(() => ['transfer-requester', session.value?.id, props.transfer.requesterId]),
   queryFn: () => profileApi.getById(props.transfer.requesterId),
@@ -29,7 +29,7 @@ const requesterName = computed(() => {
   return p ? [p.lastName, p.firstName, p.middleName].filter(Boolean).join(' ') || p.username : 'Заявитель'
 })
 const pending = computed(() => props.transfer.status === 'PENDING')
-const canDecide = computed(() => pending.value && !!session.value && (session.value.roles.includes('ADMIN') || session.value.id === props.transfer.previousOwnerId))
+const canDecide = computed(() => pending.value && !!session.value && (isAdmin.value || session.value.id === props.transfer.previousOwnerId))
 const canCancel = computed(() => pending.value && session.value?.id === props.transfer.requesterId)
 const comment = ref('')
 const busy = ref(false)

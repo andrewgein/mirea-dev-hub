@@ -2,8 +2,9 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { useSession } from '@/entities/session/session'
+import { useRoles } from '@/entities/session/roles'
 import { usePermissions } from '@/entities/access/access'
+import { canReadReview } from '@/entities/access/policy'
 import { reviewApi } from '@/entities/review/api'
 import { recommendationLabels as labels, recommendations, type ReviewRecommendation } from '@/entities/review/types'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -16,10 +17,9 @@ import { Textarea } from '@/components/ui/textarea'
 const route = useRoute()
 const projectId = computed(() => String(route.params.id ?? ''))
 const cache = useQueryClient()
-const { data: session, isPending: sessionPending, error: sessionError } = useSession()
+const { isReviewer: reviewer, isPending: sessionPending, error: sessionError } = useRoles()
 const { hasPermission, isPending: permissionsPending, error: permissionsError } = usePermissions(projectId)
-const reviewer = computed(() => session.value?.roles?.some(role => role === 'EXPERT' || role === 'ADMIN') ?? false)
-const canRead = computed(() => hasPermission('READ_PROJECT') && (reviewer.value || hasPermission('VIEW_MEMBERS')))
+const canRead = computed(() => canReadReview(hasPermission, reviewer.value))
 const canCreate = computed(() => canRead.value && reviewer.value)
 const page = ref(0)
 const { data: assessments, isFetching: loading, error: loadError, refetch } = useQuery({

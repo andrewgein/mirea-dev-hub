@@ -4,7 +4,7 @@ import NotificationBell from './NotificationBell.vue'
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { ChevronDown, FolderKanban, UserRound, Search } from 'lucide-vue-next'
-import { useSession } from '../../entities/session/session'
+import { useRoles } from '@/entities/session/roles'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 
 const route = useRoute()
-const { data: session } = useSession(
+const { data: session, isAdmin } = useRoles(
   computed(() => route.path !== '/register'),
 )
 
@@ -66,10 +66,10 @@ const { data: session } = useSession(
                 Мои проекты
               </RouterLink>
             </DropdownMenuItem>
-            <DropdownMenuItem v-if="session?.roles.includes('ADMIN')" as-child>
+            <DropdownMenuItem v-if="isAdmin" as-child>
               <RouterLink to="/admin/accounts">Управление аккаунтами</RouterLink>
             </DropdownMenuItem>
-            <DropdownMenuItem v-if="session?.roles.includes('ADMIN')" as-child><RouterLink to="/transfers">Заявки на передачу</RouterLink></DropdownMenuItem>
+            <DropdownMenuItem v-if="isAdmin" as-child><RouterLink to="/transfers">Заявки на передачу</RouterLink></DropdownMenuItem>
             <DropdownMenuItem as-child>
               <NotificationBell v-if="session?.username && route.path !== '/register'" :account-key="session.username" />
             </DropdownMenuItem>

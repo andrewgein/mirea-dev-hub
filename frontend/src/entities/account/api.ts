@@ -2,8 +2,8 @@ import { api } from '@/shared/api/client'
 import type { Account, RegisterRequest, UpdateRolesRequest } from './types'
 
 export const accountApi = {
-  getMe() {
-    return api<Account>('/auth/me')
+  getMe(redirectOnUnauthorized = true) {
+    return api<Account>('/auth/me', { cache: 'no-store' }, redirectOnUnauthorized)
   },
 
   register(request: RegisterRequest) {

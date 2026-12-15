@@ -1,18 +1,17 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { accountApi } from '@/entities/account/api'
 import { ROLES, type Account, type Role } from '@/entities/account/types'
-import { useSession } from '@/entities/session/session'
+import { useRoles } from '@/entities/session/roles'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 
-const { data: session, isPending: sessionPending } = useSession()
+const { data: session, isPending: sessionPending, isAdmin } = useRoles()
 const queryClient = useQueryClient()
-const isAdmin = computed(() => session.value?.roles.includes('ADMIN') === true)
 const accountId = ref('')
 const account = ref<Account | null>(null)
 const roles = ref<Role[]>([])

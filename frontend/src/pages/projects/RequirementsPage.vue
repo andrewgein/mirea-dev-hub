@@ -2,8 +2,9 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { useSession } from '@/entities/session/session'
+import { useRoles } from '@/entities/session/roles'
 import { usePermissions } from '@/entities/access/access'
+import { canReadReview } from '@/entities/access/policy'
 import { repositoryApi } from '@/entities/repository/api'
 import { reviewApi } from '@/entities/review/api'
 import { decisionLabels, requirementStatusLabels as labels, type RequirementDecision, type Requirement } from '@/entities/review/types'
@@ -19,10 +20,9 @@ import { Textarea } from '@/components/ui/textarea'
 const route = useRoute()
 const projectId = computed(() => String(route.params.id ?? ''))
 const cache = useQueryClient()
-const { data: session, isPending: sessionPending, error: sessionError } = useSession()
+const { isReviewer: reviewer, isPending: sessionPending, error: sessionError } = useRoles()
 const { hasPermission, isPending: permissionsPending, error: permissionsError } = usePermissions(projectId)
-const reviewer = computed(() => session.value?.roles?.some(role => role === 'ADMIN' || role === 'EXPERT') ?? false)
-const canRead = computed(() => hasPermission('READ_PROJECT') && (reviewer.value || hasPermission('VIEW_MEMBERS')))
+const canRead = computed(() => canReadReview(hasPermission, reviewer.value))
 const canReview = computed(() => canRead.value && reviewer.value)
 const canWrite = computed(() => canRead.value && hasPermission('WRITE_REPOSITORY'))
 const page = ref(0)

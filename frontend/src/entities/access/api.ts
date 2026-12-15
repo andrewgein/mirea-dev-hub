@@ -9,8 +9,8 @@ export const accessApi = {
   getMembers(projectId: string) {
     return api<ProjectMember[]>(`${path(projectId)}/members`)
   },
-  getPermissions(projectId: string) {
-    return api<ProjectPermission[]>(`${path(projectId)}/permissions`)
+  getPermissions(projectId: string, redirectOnUnauthorized = true) {
+    return api<ProjectPermission[]>(`${path(projectId)}/permissions`, {}, redirectOnUnauthorized)
   },
   setMember(projectId: string, userId: string, request: UpdateMemberRequest) {
     return api<ProjectMember>(`${path(projectId)}/members/${encodeURIComponent(userId)}`, {

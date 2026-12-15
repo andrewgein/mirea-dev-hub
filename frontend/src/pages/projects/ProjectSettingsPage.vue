@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { useSession } from '@/entities/session/session'
+import { useRoles } from '@/entities/session/roles'
 import ProjectTransferPanel from './ProjectTransferPanel.vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { projectApi } from '@/entities/project/api'
@@ -23,9 +23,9 @@ const { hasPermission, error: permissionsError } = usePermissions(id)
 const canEdit = computed(() => hasPermission('EDIT_PROJECT'))
 const canArchive = computed(() => hasPermission('ARCHIVE_PROJECT'))
 const canChangeVisibility = computed(() => hasPermission('CHANGE_VISIBILITY'))
-const { data: session } = useSession()
+const { data: session, isAdmin } = useRoles()
 const canTransfer = computed(() => Boolean(project.value && session.value &&
-  (project.value.ownerId === session.value.id || session.value.roles.includes('ADMIN'))))
+  (project.value.ownerId === session.value.id || isAdmin.value)))
 const settingsTabs = computed(() => [
   { id: 'general', label: 'Основные', visible: true },
   { id: 'transfer', label: 'Передача проекта', visible: canTransfer.value },

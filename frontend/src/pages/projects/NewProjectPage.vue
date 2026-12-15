@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
 import { ArrowLeft, FolderPlus } from 'lucide-vue-next'
 import { projectApi } from '@/entities/project/api'
+import { useRoles } from '@/entities/session/roles'
 import { projectTypes, projectVisibilities, typeLabels, visibilityLabels, type ProjectType, type ProjectVisibility } from '@/entities/project/types'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -13,6 +14,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 
 const router = useRouter()
+const { canCreateProject } = useRoles()
 const queryClient = useQueryClient()
 const name = ref('')
 const description = ref('')
@@ -22,7 +24,7 @@ const error = ref('')
 const saving = ref(false)
 
 async function submit() {
-  if (saving.value || !name.value.trim()) return
+  if (!canCreateProject.value || saving.value || !name.value.trim()) return
   saving.value = true
   error.value = ''
   try {
@@ -56,7 +58,7 @@ async function submit() {
             <div class="space-y-2"><Label for="visibility">Видимость</Label><select id="visibility" v-model="visibility" class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"><option v-for="item in projectVisibilities" :key="item" :value="item">{{ visibilityLabels[item] }}</option></select></div>
           </div>
           <Alert v-if="error" variant="destructive"><AlertTitle>Проект не создан</AlertTitle><AlertDescription>{{ error }}</AlertDescription></Alert>
-          <div class="flex justify-end gap-3 border-t pt-5"><Button as-child variant="outline"><RouterLink to="/projects">Отмена</RouterLink></Button><Button type="submit" :disabled="saving || !name.trim()">{{ saving ? 'Создание…' : 'Создать проект' }}</Button></div>
+          <div class="flex justify-end gap-3 border-t pt-5"><Button as-child variant="outline"><RouterLink to="/projects">Отмена</RouterLink></Button><Button type="submit" :disabled="!canCreateProject || saving || !name.trim()">{{ saving ? 'Создание…' : 'Создать проект' }}</Button></div>
         </form>
       </CardContent>
     </Card>

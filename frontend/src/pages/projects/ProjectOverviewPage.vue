@@ -5,6 +5,8 @@ import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { ClipboardCheck, Code, GitBranch, GitCommitHorizontal, GitPullRequest, Settings2, UsersRound } from 'lucide-vue-next'
 import { useProject } from '@/entities/project/project'
 import { usePermissions } from '@/entities/access/access'
+import { canOpenProjectSettings, canReadReview } from '@/entities/access/policy'
+import { useRoles } from '@/entities/session/roles'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
 
@@ -12,6 +14,8 @@ const route = useRoute()
 const id = computed(() => String(route.params.id))
 const { data: project, isLoading, error } = useProject(id)
 const { hasPermission } = usePermissions(id)
+const { isReviewer } = useRoles()
+const canReviewProject = computed(() => canReadReview(hasPermission, isReviewer.value))
 const descriptionExpanded = ref(false)
 const descriptionPreview = 'Веб-платформа для поиска свободных аудиторий и'
 const descriptionCanExpand = computed(() => (project.value?.description.length ?? 0) > descriptionPreview.length)
@@ -34,7 +38,7 @@ const tabs = [
 const visibleTabs = computed(() => tabs.filter(tab => {
   if ('gitTab' in tab) return hasPermission('READ_REPOSITORY')
   if (tab.suffix === 'members') return hasPermission('VIEW_MEMBERS')
-  if (tab.suffix === 'settings') return hasPermission('EDIT_PROJECT') || hasPermission('ARCHIVE_PROJECT')
+  if (tab.suffix === 'settings') return canOpenProjectSettings(hasPermission)
   return true
 }))
 const activeTab = computed(() => route.path.split('/').filter(Boolean)[2] ?? '')
@@ -51,6 +55,9 @@ function navigationValue(tab: ProjectTab) {
 }
 function navigationTarget(tab: ProjectTab) {
   const path = `/projects/${encodeURIComponent(id.value)}`
+  if (tab.suffix === 'implementation' && !canReviewProject.value) {
+    return { path: `${path}/implementation/history` }
+  }
   if (tab.suffix) return { path: `${path}/${tab.suffix}` }
   // Retain the selected repository/ref when switching between Git views.
   const repository = typeof route.query.repository === 'string' ? route.query.repository : undefined

@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
-import { useSession } from '@/entities/session/session'
+import { useRoles } from '@/entities/session/roles'
 import { transferApi } from '@/entities/transfer/api'
 import { Button } from '@/components/ui/button'
 import TransferRequestDetails from '../projects/TransferRequestDetails.vue'
 
-const { data: session, isPending: sessionPending } = useSession()
-const admin = computed(() => session.value?.roles.includes('ADMIN') ?? false)
+const { data: session, isPending: sessionPending, isAdmin: admin } = useRoles()
 const page = ref(0)
 const { data, isPending, error, isFetching, refetch } = useQuery({
   queryKey: computed(() => ['transfers', 'admin', session.value?.id, page.value]),

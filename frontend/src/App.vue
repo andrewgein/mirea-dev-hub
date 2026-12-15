@@ -4,7 +4,7 @@ import { RouterView, useRoute } from 'vue-router'
 import AppShell from './widgets/app-shell/AppShell.vue'
 
 const route = useRoute()
-const publicPage = computed(() => route.path === '/' || route.path === '/register')
+const publicPage = computed(() => route.meta.public === true)
 </script>
 
 <template>

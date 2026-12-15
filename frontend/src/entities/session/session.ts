@@ -5,7 +5,7 @@ import { accountApi } from '../account/api'
 export function useSession(enabled: MaybeRef<boolean> = true) {
   return useQuery({
     queryKey: ['session'],
-    queryFn: accountApi.getMe,
+    queryFn: () => accountApi.getMe(),
     enabled,
     retry: false,
   })

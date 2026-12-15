@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { useSession } from '@/entities/session/session'
+import { useRoles } from '@/entities/session/roles'
 import type { Project } from '@/entities/project/types'
 import { transferApi } from '@/entities/transfer/api'
 import { ApiError } from '@/shared/api/client'
@@ -12,10 +12,8 @@ import TransferRequestDetails from './TransferRequestDetails.vue'
 
 const props = defineProps<{ project: Project; mode: 'owner' | 'requester' }>()
 const client = useQueryClient()
-const { data: session } = useSession()
+const { data: session, isAdmin: admin, isStudent: student } = useRoles()
 const owner = computed(() => !!session.value && props.project.ownerId === session.value.id)
-const admin = computed(() => session.value?.roles.includes('ADMIN') ?? false)
-const student = computed(() => session.value?.roles.includes('STUDENT') ?? false)
 const visible = computed(() => props.mode === 'owner' ? owner.value || admin.value : student.value && !owner.value)
 const eligible = computed(() => props.mode === 'requester' && visible.value && props.project.status === 'SUSPENDED' && props.project.visibility === 'UNIVERSITY')
 const queryKey = computed(() => ['transfers', 'project', session.value?.id, props.project.id, props.mode])

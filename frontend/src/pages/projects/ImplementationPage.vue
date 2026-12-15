@@ -2,9 +2,10 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { useSession } from '@/entities/session/session'
+import { useRoles } from '@/entities/session/roles'
 import { useProject } from '@/entities/project/project'
 import { usePermissions } from '@/entities/access/access'
+import { canReadReview } from '@/entities/access/policy'
 import { implementationApi } from '@/entities/implementation/api'
 import { useImplementation } from '@/entities/implementation/implementation'
 import { allowedTransitions, implementationStatusLabels as labels, requiresComment, type ImplementationStatus } from '@/entities/implementation/types'
@@ -19,15 +20,14 @@ import { Textarea } from '@/components/ui/textarea'
 const route = useRoute()
 const id = computed(() => String(route.params.id))
 const cache = useQueryClient()
-const { data: session } = useSession()
+const { isReviewer: reviewer } = useRoles()
 const { data: project } = useProject(id)
 const { hasPermission, isPending: permissionsPending, error: permissionsError } = usePermissions(id)
 const { data: current, isPending, error: loadError, refetch } = useImplementation(id)
-const reviewer = computed(() => session.value?.roles?.some(role => role === 'EXPERT' || role === 'ADMIN') ?? false)
-const canViewHistory = computed(() => reviewer.value || hasPermission('VIEW_MEMBERS'))
+const canViewHistory = computed(() => canReadReview(hasPermission, reviewer.value))
 const available = computed(() => project.value?.visibility === 'UNIVERSITY' && project.value?.status !== 'ARCHIVED')
 const targets = computed(() => {
-  if (!current.value || loadError.value || !available.value || permissionsError.value) return []
+  if (!current.value || loadError.value || !available.value || permissionsError.value || !hasPermission('READ_PROJECT')) return []
   const options = allowedTransitions[current.value.status]
   return options.filter(status => reviewer.value || (status === 'UNDER_REVIEW' && hasPermission('EDIT_PROJECT')))
 })
@@ -127,7 +127,7 @@ async function submit() {
         <Alert v-if="success"><AlertTitle>{{ success }}</AlertTitle></Alert>
       </CardContent>
     </Card>
-    <Card>
+    <Card v-if="canViewHistory">
       <CardHeader><CardTitle>История внедрения</CardTitle></CardHeader>
       <CardContent class="space-y-4">
         <p v-if="permissionsPending" class="text-sm text-muted-foreground">Проверка прав доступа…</p>
