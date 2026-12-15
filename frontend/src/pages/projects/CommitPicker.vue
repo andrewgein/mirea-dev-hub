@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label'
 
 const props = defineProps<{ repositoryId: string; disabled: boolean }>()
 const model = defineModel<{ branch: string; commitSha: string } | null>({ required: true })
-const branch = ref('')
+const branch = ref(model.value?.branch ?? '')
 const chosen = ref<Commit | null>(null)
 const open = ref(false)
 const search = ref('')
@@ -59,7 +59,11 @@ function choose(item: Commit) {
   search.value = ''
 }
 watch(items, values => {
-  if (!chosen.value && values[0] && !props.disabled) choose(values[0])
+  if (model.value && model.value.branch === branch.value) {
+    chosen.value = values.find(item => item.sha === model.value?.commitSha) ?? chosen.value
+  } else if (!chosen.value && values[0] && !props.disabled) {
+    choose(values[0])
+  }
 }, { immediate: true })
 function title(item: Commit) { return item.message.split('\n')[0]?.trim() || 'Без сообщения' }
 function date(value: string) {
@@ -82,17 +86,17 @@ function date(value: string) {
     <button id="submission-commit" type="button" :aria-expanded="open" aria-controls="submission-commit-list" :disabled="disabled || !branch" class="flex w-full items-center gap-2 rounded-md border border-input bg-background px-3 py-2 text-left text-sm disabled:opacity-50" @click="open = !open; search = ''">
       <GitCommitHorizontal class="size-4 shrink-0 text-muted-foreground" />
       <span class="min-w-0 flex-1">
-        <span class="block truncate">{{ chosen ? title(chosen) : 'Выберите коммит' }}</span>
-        <span v-if="chosen" class="block text-xs text-muted-foreground">{{ chosen.sha.slice(0, 7) }}</span>
+        <span class="block truncate">{{ chosen ? title(chosen) : model ? 'Ранее выбранный коммит' : 'Выберите коммит' }}</span>
+        <span v-if="model" class="block text-xs text-muted-foreground">{{ model.commitSha.slice(0, 7) }}</span>
       </span>
       <ChevronDown class="size-4 shrink-0 text-muted-foreground" />
     </button>
     <div v-if="open" id="submission-commit-list" class="space-y-2 rounded-md border bg-background p-2 shadow-sm">
       <Input v-model="search" aria-label="Поиск по загруженным коммитам" placeholder="Поиск по сообщению или SHA" />
       <div class="max-h-64 overflow-y-auto">
-        <button v-for="item in visible" :key="item.sha" type="button" :disabled="disabled" :aria-pressed="chosen?.sha === item.sha" class="flex w-full items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-muted" :class="{ 'bg-muted': chosen?.sha === item.sha }" @click="choose(item)">
+        <button v-for="item in visible" :key="item.sha" type="button" :disabled="disabled" :aria-pressed="model?.commitSha === item.sha" class="flex w-full items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-muted" :class="{ 'bg-muted': model?.commitSha === item.sha }" @click="choose(item)">
           <span class="min-w-0 flex-1"><span class="block truncate">{{ title(item) }}</span><span class="block text-xs text-muted-foreground">{{ item.sha.slice(0, 7) }} · {{ date(item.createdAt) }}</span></span>
-          <Check v-if="chosen?.sha === item.sha" class="size-4 shrink-0 text-primary" />
+          <Check v-if="model?.commitSha === item.sha" class="size-4 shrink-0 text-primary" />
         </button>
         <p v-if="!visible.length && !commits.isFetching.value && !commits.isError.value" class="p-2 text-xs text-muted-foreground">Коммиты не найдены.</p>
       </div>

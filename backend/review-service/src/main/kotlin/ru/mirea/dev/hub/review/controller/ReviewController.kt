@@ -84,6 +84,16 @@ class ReviewController(
         )
     }
 
+    @DeleteMapping("/requirements/{requirementId}/submissions")
+    fun withdrawSubmission(
+        @AuthenticationPrincipal jwt: Jwt,
+        @PathVariable projectId: UUID,
+        @PathVariable requirementId: UUID,
+        @RequestParam expectedVersion: Long
+    ): RequirementResponse = RequirementResponse.from(
+        reviewService.withdrawSubmission(projectId, requirementId, expectedVersion, jwt.toActor())
+    )
+
     @PostMapping("/requirements/{requirementId}/decisions")
     fun decide(
         @AuthenticationPrincipal jwt: Jwt,

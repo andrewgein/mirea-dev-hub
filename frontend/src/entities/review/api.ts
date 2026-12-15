@@ -21,6 +21,9 @@ export const reviewApi = {
   submitRequirement(projectId: string, id: string, request: SubmitRequirementRequest) {
     return api<Requirement>(`${requirementPath(projectId, id)}/submissions`, { method: 'POST', body: JSON.stringify(request) })
   },
+  withdrawSubmission(projectId: string, id: string, expectedVersion: number) {
+    return api<Requirement>(`${requirementPath(projectId, id)}/submissions?expectedVersion=${expectedVersion}`, { method: 'DELETE' })
+  },
   decideRequirement(projectId: string, id: string, request: RequirementDecisionRequest) {
     return api<Requirement>(`${requirementPath(projectId, id)}/decisions`, { method: 'POST', body: JSON.stringify(request) })
   },

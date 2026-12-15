@@ -63,6 +63,9 @@ const selectedRepositoryId = computed(() => {
   if (readyRepositories.value.length === 1) return readyRepositories.value[0]?.id ?? ''
   return readyRepositories.value.some(repo => repo.id === form.repositoryId) ? form.repositoryId : ''
 })
+const editingSubmission = ref(false)
+const editVersion = ref<number | null>(null)
+const historyExpanded = ref(false)
 const submissionComment = ref('')
 const submissionCommit = ref<{ branch: string; commitSha: string } | null>(null)
 const decision = ref<RequirementDecision | ''>('')
@@ -72,6 +75,7 @@ const error = ref('')
 const success = ref('')
 const canCreate = computed(() => canReview.value && !!selectedRepositoryId.value && !!form.title.trim() && form.title.length <= 255 && !!form.description.trim() && form.description.length <= 10000)
 const canSubmit = computed(() => canWrite.value && !!selected.value && !detailError.value && ['OPEN', 'SUBMITTED'].includes(selected.value.status) && selected.value.issueNumber !== null)
+const showSubmissionForm = computed(() => canSubmit.value && (selected.value?.status === 'OPEN' || editingSubmission.value))
 const validSubmission = computed(() => !!submissionCommit.value && submissionComment.value.length <= 2000)
 const decisions = computed<RequirementDecision[]>(() => {
   if (!canReview.value || !selected.value || detailError.value) return []
@@ -80,11 +84,11 @@ const decisions = computed<RequirementDecision[]>(() => {
   return []
 })
 const canDecide = computed(() => !!decision.value && decisions.value.includes(decision.value) && comment.value.length <= 2000 && (decision.value === 'ACCEPT' || !!comment.value.trim()))
-const actionLabels: Record<string, string> = { CREATED: 'Создано', SUBMITTED: 'Отправлено на проверку', ACCEPT: 'Принято', RETURN: 'Возвращено', WAIVE: 'Снято' }
+const actionLabels: Record<string, string> = { CREATED: 'Создано', SUBMITTED: 'Отправлено на проверку', ACCEPT: 'Принято', RETURN: 'Возвращено', WAIVE: 'Снято', WITHDRAWN: 'Отозвано с проверки' }
 function date(value: string) { return new Date(value).toLocaleString('ru-RU') }
 function resetCreate() { Object.assign(form, { repositoryId: '', title: '', description: '', mandatory: true }); showCreate.value = false }
 watch(projectId, () => { page.value = 0; selectedId.value = ''; resetCreate(); error.value = ''; success.value = '' })
-watch(selectedId, () => { historyPage.value = 0; submissionComment.value = ''; submissionCommit.value = null; decision.value = ''; comment.value = ''; error.value = ''; success.value = '' }, { flush: 'sync' })
+watch(selectedId, () => { editingSubmission.value = false; editVersion.value = null; historyExpanded.value = false; historyPage.value = 0; submissionComment.value = ''; submissionCommit.value = null; decision.value = ''; comment.value = ''; error.value = ''; success.value = '' }, { flush: 'sync' })
 watch(decisions, options => { if (decision.value && !options.includes(decision.value)) decision.value = '' })
 
 async function refresh(pid: string, requirement?: Requirement) {
@@ -107,14 +111,51 @@ async function create() {
   } catch (err) { if (pid === projectId.value) error.value = err instanceof Error ? err.message : 'Не удалось создать требование.' }
   finally { saving.value = false }
 }
-async function submit() {
+function startEditing() {
   const snapshot = selected.value
-  if (!snapshot || !canSubmit.value || !submissionCommit.value || !validSubmission.value || saving.value) return
+  if (!snapshot || snapshot.status !== 'SUBMITTED' || !canSubmit.value || saving.value) return
+  submissionComment.value = snapshot.submissionComment ?? ''
+  submissionCommit.value = snapshot.submittedCommitSha && snapshot.submittedBranch
+    ? { branch: snapshot.submittedBranch, commitSha: snapshot.submittedCommitSha }
+    : null
+  editVersion.value = snapshot.version
+  editingSubmission.value = true
+  error.value = ''; success.value = ''
+}
+function cancelEditing() {
+  editingSubmission.value = false
+  editVersion.value = null
+  submissionCommit.value = null
+  submissionComment.value = ''
+}
+watch(() => selected.value?.status, (status, previous) => {
+  if (previous === 'SUBMITTED' && status !== 'SUBMITTED') cancelEditing()
+}, { flush: 'sync' })
+async function withdrawSubmission() {
+  const snapshot = selected.value
+  if (!snapshot || snapshot.status !== 'SUBMITTED' || !canSubmit.value || saving.value) return
+  if (!window.confirm('Отозвать исправление с проверки? Требование снова станет открытым.')) return
   const pid = projectId.value
   saving.value = true; error.value = ''; success.value = ''
   try {
-    const result = await reviewApi.submitRequirement(pid, snapshot.id, { ...submissionCommit.value, comment: submissionComment.value.trim() || null, expectedVersion: snapshot.version })
-    if (pid === projectId.value && selectedId.value === snapshot.id) { submissionComment.value = ''; historyPage.value = 0; success.value = 'Требование отправлено на проверку.' }
+    const result = await reviewApi.withdrawSubmission(pid, snapshot.id, snapshot.version)
+    if (pid === projectId.value && selectedId.value === snapshot.id) {
+      cancelEditing(); historyPage.value = 0; success.value = 'Исправление отозвано с проверки.'
+    }
+    await refresh(pid, result)
+  } catch (err) {
+    if (pid === projectId.value && selectedId.value === snapshot.id) error.value = err instanceof Error ? err.message : 'Не удалось отозвать исправление.'
+    if (err instanceof ApiError && err.status === 409) await refresh(pid)
+  } finally { saving.value = false }
+}
+async function submit() {
+  const snapshot = selected.value
+  if (!snapshot || !showSubmissionForm.value || !submissionCommit.value || !validSubmission.value || saving.value) return
+  const pid = projectId.value
+  saving.value = true; error.value = ''; success.value = ''
+  try {
+    const result = await reviewApi.submitRequirement(pid, snapshot.id, { ...submissionCommit.value, comment: submissionComment.value.trim() || null, expectedVersion: editVersion.value ?? snapshot.version })
+    if (pid === projectId.value && selectedId.value === snapshot.id) { const wasEditing = editingSubmission.value; cancelEditing(); historyPage.value = 0; success.value = wasEditing ? 'Исправление обновлено.' : 'Требование отправлено на проверку.' }
     await refresh(pid, result)
   } catch (err) {
     if (pid === projectId.value && selectedId.value === snapshot.id) error.value = err instanceof Error ? err.message : 'Не удалось отправить требование.'
@@ -175,7 +216,7 @@ async function decide() {
           <p v-else-if="!requirements?.content.length" class="text-sm text-muted-foreground">Требований пока нет.</p>
           <button v-for="item in requirements?.content ?? []" :key="item.id" type="button" class="block w-full space-y-1 border-b border-border px-2 py-3 text-left hover:bg-muted/50" :class="{ 'bg-muted/50': selectedId === item.id }" :disabled="saving" @click="selectedId = item.id">
             <div class="flex flex-wrap items-center justify-between gap-2"><span class="break-all font-medium">{{ item.title }}</span><Badge variant="secondary">{{ labels[item.status] }}</Badge></div>
-            <p class="text-xs text-muted-foreground">{{ item.mandatory ? 'Обязательное' : 'Необязательное' }} · {{ item.issueNumber === null ? 'Issue ещё не привязан' : `Issue #${item.issueNumber}` }}</p>
+            <p class="text-xs text-muted-foreground">{{ item.mandatory ? 'Обязательное' : 'Необязательное' }}</p>
           </button>
           <div v-if="page > 0 || (requirements?.page.totalPages ?? 0) > 1" class="flex items-center justify-between gap-2 text-sm"><Button variant="outline" size="sm" :disabled="page === 0 || listLoading" @click="page--">Назад</Button><span>{{ page + 1 }} / {{ Math.max(1, requirements?.page.totalPages ?? 1) }}</span><Button variant="outline" size="sm" :disabled="!requirements || page + 1 >= requirements.page.totalPages || listLoading" @click="page++">Далее</Button></div>
         </template>
@@ -192,27 +233,38 @@ async function decide() {
           <p class="text-xs text-muted-foreground">{{ selected.mandatory ? 'Обязательное' : 'Необязательное' }}</p>
           <p v-if="hasPermission('READ_REPOSITORY') && (repositories?.length ?? 0) > 1" class="break-all text-xs text-muted-foreground">Репозиторий: {{ repositories?.find(repo => repo.id === selected?.repositoryId)?.name ?? 'Недоступен' }}</p>
           <p v-if="selected.decisionComment" class="whitespace-pre-wrap break-words rounded-md bg-muted p-3 text-sm">Решение: {{ selected.decisionComment }}</p>
-          <div v-if="selected.submittedCommitSha" class="space-y-2 rounded-md border p-3 text-sm">
-            <p class="font-medium">Отправленная версия кода</p>
+          <div v-if="selected.submittedCommitSha && !editingSubmission" class="space-y-2 rounded-md border p-3 text-sm">
+            <p class="font-medium">{{ selected.status === 'OPEN' ? 'Предыдущая отправка' : 'Отправленное исправление' }}</p>
             <p class="break-all text-xs text-muted-foreground">{{ selected.submittedBranch }} · {{ selected.submittedCommitSha.slice(0, 12) }}</p>
             <p v-if="selected.submissionComment" class="whitespace-pre-wrap break-words">{{ selected.submissionComment }}</p>
             <RouterLink v-if="hasPermission('READ_REPOSITORY')" :to="{ path: `/projects/${projectId}`, query: { repository: selected.repositoryId, ref: selected.submittedCommitSha } }" class="text-primary hover:underline">Посмотреть отправленную версию</RouterLink>
           </div>
-          <div v-else-if="selected.pullRequestNumber !== null" class="space-y-2 rounded-md border p-3 text-sm">
+          <div v-else-if="selected.pullRequestNumber !== null && !editingSubmission" class="space-y-2 rounded-md border p-3 text-sm">
             <div class="flex items-center justify-between gap-2"><p class="font-medium">Pull Request #{{ selected.pullRequestNumber }}</p><Button v-if="pullError" variant="ghost" size="sm" :disabled="pullLoading" @click="reloadPull()">Повторить</Button></div>
             <p v-if="pullError" class="text-destructive">{{ pullError.message }}</p>
             <p v-else-if="pullLoading && !pull">Загрузка…</p>
             <template v-if="pull && !pullError"><p class="break-words">{{ pull.title }}</p><p class="break-all text-muted-foreground">{{ pull.headRef }} → {{ pull.baseRef }}</p><Badge variant="secondary">{{ pull.merged ? 'Слит' : pull.state === 'open' ? 'Открыт' : 'Закрыт' }}</Badge></template>
           </div>
           <p v-if="selected.issueNumber === null && selected.status === 'OPEN'" class="text-sm text-muted-foreground">Дождитесь создания Issue в Gitea перед отправкой на проверку.</p>
-          <form v-if="canSubmit" class="space-y-2 border-t pt-4" @submit.prevent="submit">
+          <div v-if="selected.status === 'SUBMITTED' && !editingSubmission" class="space-y-2">
+            <p class="text-sm text-muted-foreground">{{ canSubmit ? 'Исправление отправлено. Ожидается решение эксперта.' : 'Ожидается решение эксперта.' }}</p>
+            <div v-if="canSubmit" class="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" :disabled="saving" @click="startEditing">Изменить исправление</Button>
+              <Button type="button" variant="outline" class="text-destructive hover:text-destructive" :disabled="saving" @click="withdrawSubmission">Отозвать с проверки</Button>
+            </div>
+          </div>
+          <form v-if="showSubmissionForm" class="space-y-3 border-t pt-4" @submit.prevent="submit">
+            <p v-if="editingSubmission" class="font-medium">Изменение исправления</p>
+            <p v-if="editingSubmission && selected.version !== editVersion" class="text-sm text-destructive">Требование изменилось. Отмените редактирование и откройте его заново.</p>
             <CommitPicker :key="selected.id" v-model="submissionCommit" :repository-id="selected.repositoryId" :disabled="saving" />
             <Label for="review-submission-comment">Комментарий (необязательно)</Label>
             <Textarea id="review-submission-comment" v-model="submissionComment" maxlength="2000" rows="3" placeholder="Опишите выполненные изменения" />
-            <p class="text-xs text-muted-foreground">На проверку отправляется выбранная версия кода. Сначала отправьте изменения на сервер Git.</p>
-            <Button type="submit" :disabled="saving || !validSubmission">Отправить на проверку</Button>
+            <div class="flex flex-wrap gap-2">
+              <Button type="submit" :disabled="saving || !validSubmission || (editingSubmission && selected.version !== editVersion)">{{ editingSubmission ? 'Сохранить изменения' : 'Отправить на проверку' }}</Button>
+              <Button v-if="editingSubmission" type="button" variant="ghost" :disabled="saving" @click="cancelEditing">Отмена</Button>
+            </div>
           </form>
-          <form v-if="decisions.length" class="space-y-2 border-t pt-4" @submit.prevent="decide">
+          <form v-if="decisions.length && !editingSubmission" class="space-y-2 border-t pt-4" @submit.prevent="decide">
             <Label for="review-decision">Решение эксперта</Label>
             <select id="review-decision" v-model="decision" required class="h-9 w-full rounded-md border bg-background px-2 text-sm"><option value="" disabled>Выберите решение</option><option v-for="choice in decisions" :key="choice" :value="choice">{{ decisionLabels[choice] }}</option></select>
             <p v-if="selected.status === 'SUBMITTED' && !selected.submittedCommitSha && !pull?.merged" class="text-xs text-muted-foreground">Старая отправка привязана к PR. Студент может отправить новую версию кода без PR.</p>
@@ -220,10 +272,12 @@ async function decide() {
             <Button type="submit" :disabled="saving || !canDecide">Сохранить решение</Button>
           </form>
           <div class="space-y-3 border-t pt-4">
-            <h3 class="font-medium">История требования</h3>
+            <Button type="button" variant="ghost" size="sm" class="-ml-3" :aria-expanded="historyExpanded" @click="historyExpanded = !historyExpanded">{{ historyExpanded ? 'Скрыть историю' : 'История требования' }}</Button>
+            <template v-if="historyExpanded">
             <p v-if="historyError" class="text-sm text-destructive">{{ historyError.message }}</p><p v-else-if="historyLoading && !history" class="text-sm text-muted-foreground">Загрузка…</p><p v-else-if="!history?.content.length" class="text-sm text-muted-foreground">История пуста.</p>
-            <div v-for="action in history?.content ?? []" :key="action.id" class="space-y-1 rounded-md border p-3 text-sm"><p class="font-medium">{{ actionLabels[action.action] ?? action.action }}</p><p class="text-xs text-muted-foreground">{{ date(action.createdAt) }}</p><p class="break-all text-xs text-muted-foreground">Пользователь: {{ action.actorId }}</p><RouterLink v-if="action.submittedCommitSha && selected && hasPermission('READ_REPOSITORY')" :to="{ path: `/projects/${projectId}`, query: { repository: selected.repositoryId, ref: action.submittedCommitSha } }" class="block break-all text-xs text-primary hover:underline">{{ action.submittedBranch }} · {{ action.submittedCommitSha.slice(0, 12) }}</RouterLink><p v-else-if="action.submittedCommitSha" class="break-all text-xs">{{ action.submittedCommitSha.slice(0, 12) }}</p><p v-else-if="action.pullRequestNumber !== null" class="text-xs">PR #{{ action.pullRequestNumber }}</p><p v-if="action.comment" class="whitespace-pre-wrap break-words">{{ action.comment }}</p></div>
+            <div v-for="action in history?.content ?? []" :key="action.id" class="space-y-1 border-l-2 border-border pl-3 py-1 text-sm"><p class="font-medium">{{ actionLabels[action.action] ?? action.action }}</p><p class="text-xs text-muted-foreground">{{ date(action.createdAt) }}</p><RouterLink v-if="action.submittedCommitSha && selected && hasPermission('READ_REPOSITORY')" :to="{ path: `/projects/${projectId}`, query: { repository: selected.repositoryId, ref: action.submittedCommitSha } }" class="block break-all text-xs text-primary hover:underline">{{ action.submittedBranch }} · {{ action.submittedCommitSha.slice(0, 12) }}</RouterLink><p v-else-if="action.submittedCommitSha" class="break-all text-xs">{{ action.submittedCommitSha.slice(0, 12) }}</p><p v-else-if="action.pullRequestNumber !== null" class="text-xs">PR #{{ action.pullRequestNumber }}</p><p v-if="action.comment" class="whitespace-pre-wrap break-words">{{ action.comment }}</p></div>
             <div v-if="historyPage > 0 || (history?.page.totalPages ?? 0) > 1" class="flex items-center justify-between gap-2 text-sm"><Button variant="outline" size="sm" :disabled="historyPage === 0 || historyLoading" @click="historyPage--">Назад</Button><span>{{ historyPage + 1 }} / {{ Math.max(1, history?.page.totalPages ?? 1) }}</span><Button variant="outline" size="sm" :disabled="!history || historyPage + 1 >= history.page.totalPages || historyLoading" @click="historyPage++">Далее</Button></div>
+            </template>
           </div>
         </template>
       </CardContent>

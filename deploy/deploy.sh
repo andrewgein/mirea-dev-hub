@@ -44,6 +44,7 @@ compose pull
 compose up -d --wait --wait-timeout 600
 # Template changes need a new nginx process even when its image and stable bind paths did not change.
 compose up -d --force-recreate --no-deps --wait --wait-timeout 60 nginx
+compose up -d --force-recreate --no-deps --wait --wait-timeout 120 api-gateway
 if [ -n "$manifest" ]; then
     cp "$manifest" "$DEPLOY_DIR/image-tags.env"
 fi

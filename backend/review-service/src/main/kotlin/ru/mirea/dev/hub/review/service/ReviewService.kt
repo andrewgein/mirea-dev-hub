@@ -158,6 +158,44 @@ class ReviewService(
     }
 
     @Transactional
+    fun withdrawSubmission(
+        projectId: UUID,
+        requirementId: UUID,
+        expectedVersion: Long,
+        actor: ReviewActor
+    ): ReviewRequirement {
+        val permissions = requireReadAccess(projectId, actor)
+        if (ProjectPermission.WRITE_REPOSITORY !in permissions) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "Write permission required")
+        }
+        val requirement = getRequirement(projectId, requirementId)
+        requireVersion(requirement, expectedVersion)
+        requireSubmitted(requirement)
+
+        // Record the withdrawn revision before clearing the current submission.
+        recordAction(requirement, actor.id, "WITHDRAWN", requirement.submissionComment)
+        requirement.status = RequirementStatus.OPEN
+        requirement.pullRequestNumber = null
+        requirement.submittedCommitSha = null
+        requirement.submittedBranch = null
+        requirement.submissionComment = null
+        requirement.submittedBy = null
+        requirement.decisionBy = null
+        requirement.decisionComment = null
+        requirement.updatedAt = Instant.now()
+        requirementRepository.flush()
+
+        eventPublisher.publish("REQUIREMENT_OPEN", requirement, actor.id)
+        if (requirement.authorId != actor.id) {
+            notificationEventPublisher.publish(
+                recipientId = requirement.authorId,
+                text = "Отправка требования «${requirement.title}» отозвана с проверки"
+            )
+        }
+        return requirement
+    }
+
+    @Transactional
     fun decide(
         projectId: UUID,
         requirementId: UUID,
