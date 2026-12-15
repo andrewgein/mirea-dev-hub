@@ -109,13 +109,19 @@ class SecurityConfig {
 
                 it.requestMatchers(
                     "/login",
+                    "/login-assets/**",
                     "/error",
                     "/actuator/health"
                 ).permitAll()
 
                 it.anyRequest().authenticated()
             }
-            .formLogin(Customizer.withDefaults())
+            .formLogin {
+                it.loginPage("/login")
+                it.loginProcessingUrl("/login")
+                it.failureUrl("/login?error")
+                it.permitAll()
+            }
 
         return http.build()
     }

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вход — MIREA DevHub</title>
+  <link rel="stylesheet" th:href="@{/login-assets/login.css}">
+</head>
+<body>
+  <main class="login-card">
+    <header>
+      <img th:src="@{/login-assets/mirea-gerb-colour.png}" alt="" width="64" height="64">
+      <h1>MIREA DevHub</h1>
+    </header>
+    <p class="error" role="alert" th:if="${param.error != null}">Неверный логин или пароль.</p>
+    <p class="notice" role="status" th:if="${param.logout != null}">Вы вышли из аккаунта.</p>
+    <form th:action="@{/login}" method="post">
+      <div class="field">
+        <label for="username">Имя пользователя</label>
+        <input id="username" name="username" type="text" autocomplete="username" required autofocus>
+      </div>
+      <div class="field">
+        <label for="password">Пароль</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+      </div>
+      <button type="submit">Войти</button>
+    </form>
+    <a class="register" th:if="${registrationEnabled}" th:href="${registrationUrl}">Зарегистрироваться</a>
+  </main>
+</body>
+</html>
