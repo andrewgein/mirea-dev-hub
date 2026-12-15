@@ -3,7 +3,7 @@ import LogoutMenuItem from './LogoutMenuItem.vue'
 import NotificationBell from './NotificationBell.vue'
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { ChevronDown, FolderKanban, UserRound, Search } from 'lucide-vue-next'
+import { ChevronDown, ClipboardCheck, FolderKanban, UserRound, Search } from 'lucide-vue-next'
 import { useRoles } from '@/entities/session/roles'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 
 const route = useRoute()
-const { data: session, isAdmin } = useRoles(
+const { data: session, isAdmin, isReviewer } = useRoles(
   computed(() => route.path !== '/register'),
 )
 
@@ -64,6 +64,12 @@ const { data: session, isAdmin } = useRoles(
               <RouterLink to="/projects/mine">
                 <FolderKanban class="mr-2 size-4" aria-hidden="true" />
                 Мои проекты
+              </RouterLink>
+            </DropdownMenuItem>
+            <DropdownMenuItem v-if="isReviewer" as-child>
+              <RouterLink to="/projects/review">
+                <ClipboardCheck class="mr-2 size-4" aria-hidden="true" />
+                Экспертиза проектов
               </RouterLink>
             </DropdownMenuItem>
             <DropdownMenuItem v-if="isAdmin" as-child>

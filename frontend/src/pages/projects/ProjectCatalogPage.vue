@@ -19,14 +19,15 @@ import { Skeleton } from '@/components/ui/skeleton'
 const route = useRoute()
 const mine = computed(() => Boolean(route.meta.mine))
 const globalSearch = computed(() => Boolean(route.meta.globalSearch))
+const reviewQueue = computed(() => Boolean(route.meta.reviewQueue))
 const { data: session, isPending: sessionPending, error: sessionError, refetch: refetchSession,
   canCreateProject, canSeeProjectRegistry: canSeeAllProjects } = useRoles()
-const personalView = computed(() => !globalSearch.value && (mine.value || Boolean(session.value && !canSeeAllProjects.value)))
+const personalView = computed(() => !globalSearch.value && !reviewQueue.value && (mine.value || Boolean(session.value && !canSeeAllProjects.value)))
 const search = ref('')
 const query = ref('')
 const typeFilter = ref<ProjectType | ''>('')
 const statusFilter = ref<ProjectStatus | ''>('')
-const implementationFilter = ref<ImplementationStatus | ''>('')
+const implementationFilter = ref<ImplementationStatus | ''>(reviewQueue.value ? 'UNDER_REVIEW' : '')
 const sort = ref<SearchSort>('RELEVANCE')
 const implementationStatuses = Object.keys(implementationStatusLabels) as ImplementationStatus[]
 const sorts = Object.keys(searchSortLabels) as SearchSort[]
@@ -42,7 +43,7 @@ onScopeDispose(() => clearTimeout(timer))
 
 // Personal workspace always uses the existing participating API.
 // The registry and global search continue to use OpenSearch.
-watch([mine, globalSearch], () => reset(), { flush: 'sync' })
+watch([mine, globalSearch, reviewQueue], () => reset(), { flush: 'sync' })
 watch([personalView, query, typeFilter, statusFilter, implementationFilter, sort, () => session.value?.id], () => {
   page.value = 0
   offsets.value = [0]
@@ -62,6 +63,7 @@ const searchQuery = useQuery({
   queryFn: () => searchApi.searchProjects(params.value),
   enabled: computed(() => !personalView.value && !sessionPending.value && !sessionError.value && Boolean(session.value?.id) && search.value.trim().slice(0, 255) === query.value),
   staleTime: 0,
+  refetchInterval: computed(() => reviewQueue.value ? 15000 : false),
 })
 const personalQuery = useQuery({
   queryKey: computed(() => ['projects', '/projects/participating', { userId: session.value?.id, scope: 'PERSONAL', page: page.value, size }]),
@@ -92,7 +94,8 @@ function nextPage() {
 function previousPage() { if (page.value > 0 && !fetching.value) page.value-- }
 function reset() {
   clearTimeout(timer)
-  search.value = ''; query.value = ''; typeFilter.value = ''; statusFilter.value = ''; implementationFilter.value = ''; sort.value = 'RELEVANCE'
+  search.value = ''; query.value = ''; typeFilter.value = ''; statusFilter.value = '';
+  implementationFilter.value = reviewQueue.value ? 'UNDER_REVIEW' : ''; sort.value = 'RELEVANCE'
   page.value = 0; offsets.value = [0]
 }
 function retry() {
@@ -109,8 +112,8 @@ function implementationLabel(project: (typeof projects.value)[number]) {
 <template>
   <section class="space-y-5">
     <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div class="space-y-2"><h1 class="text-2xl font-semibold tracking-tight">{{ globalSearch ? 'Поиск проектов' : personalView ? 'Мои проекты' : 'Реестр проектов' }}</h1></div>
-      <Button v-if="!globalSearch && canCreateProject" as-child class="gap-2"><RouterLink to="/projects/new"><Plus class="size-4" /> Новый проект</RouterLink></Button>
+      <div class="space-y-2"><h1 class="text-2xl font-semibold tracking-tight">{{ reviewQueue ? 'Экспертиза проектов' : globalSearch ? 'Поиск проектов' : personalView ? 'Мои проекты' : 'Реестр проектов' }}</h1></div>
+      <Button v-if="!globalSearch && !reviewQueue && canCreateProject" as-child class="gap-2"><RouterLink to="/projects/new"><Plus class="size-4" /> Новый проект</RouterLink></Button>
     </div>
     <Card v-if="!personalView"><CardContent class="space-y-4 pt-5">
       <div class="relative"><Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input v-model="search" maxlength="255" class="pl-9" aria-label="Поиск проектов" placeholder="Название или описание проекта" /></div>
@@ -132,7 +135,7 @@ function implementationLabel(project: (typeof projects.value)[number]) {
     <ul v-else-if="projects.length" aria-label="Проекты" class="divide-y divide-border border-y border-border">
       <li v-for="project in projects" :key="project.id" class="min-w-0 py-4">
         <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-          <RouterLink :to="`/projects/${project.id}`" class="min-w-0 break-words font-semibold text-primary hover:underline">
+          <RouterLink :to="reviewQueue ? `/projects/${project.id}/implementation` : `/projects/${project.id}`" class="min-w-0 break-words font-semibold text-primary hover:underline">
             {{ project.name }}
           </RouterLink>
           <Badge variant="secondary" class="shrink-0">{{ statusLabels[project.status] }}</Badge>
@@ -149,7 +152,7 @@ function implementationLabel(project: (typeof projects.value)[number]) {
         </div>
       </li>
     </ul>
-    <p v-else class="py-8 text-sm text-muted-foreground">{{ personalView ? 'У вас пока нет проектов.' : 'Проекты не найдены.' }}</p>
+    <p v-else class="py-8 text-sm text-muted-foreground">{{ personalView ? 'У вас пока нет проектов.' : reviewQueue && implementationFilter === 'UNDER_REVIEW' ? 'Нет проектов на рассмотрении по выбранным фильтрам.' : 'Проекты не найдены.' }}</p>
     <div v-if="!error && !isLoading && (page > 0 || hasNext)" class="flex flex-wrap items-center justify-end gap-3 text-sm">
       <div class="flex items-center gap-3"><Button variant="outline" size="sm" :disabled="page === 0 || fetching" @click="previousPage">Назад</Button><span>{{ page + 1 }}<template v-if="personalView && totalPages"> / {{ totalPages }}</template></span><Button variant="outline" size="sm" :disabled="!hasNext || fetching" @click="nextPage">Далее</Button></div>
     </div>

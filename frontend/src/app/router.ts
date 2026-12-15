@@ -12,6 +12,7 @@ declare module 'vue-router' {
     public?: boolean
     roles?: readonly Role[]
     projectAccess?: boolean
+    reviewQueue?: boolean
     projectSection?: 'code' | 'review' | 'stage' | 'members' | 'settings'
   }
 }
@@ -21,6 +22,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/register', component: () => import('../pages/register/RegisterPage.vue'), meta: { public: true } },
   { path: '/projects', component: () => import('../pages/projects/ProjectCatalogPage.vue') },
   { path: '/projects/mine', component: () => import('../pages/projects/ProjectCatalogPage.vue'), meta: { mine: true } },
+  { path: '/projects/review', component: () => import('../pages/projects/ProjectCatalogPage.vue'), meta: { reviewQueue: true, roles: REVIEWER_ROLES } },
   { path: '/search', component: () => import('../pages/projects/ProjectCatalogPage.vue'), meta: { globalSearch: true } },
   { path: '/projects/new', component: () => import('../pages/projects/NewProjectPage.vue'), meta: { roles: PROJECT_CREATOR_ROLES } },
   {
@@ -70,6 +72,10 @@ router.beforeEach(async to => {
     })
     if (to.meta.roles && !hasAnyRole(account.roles, to.meta.roles)) {
       return { path: '/access-denied', replace: true }
+    }
+    // Experts start in the review queue; administrators retain the registry.
+    if (to.path === '/projects' && account.roles.includes('EXPERT') && !account.roles.includes('ADMIN')) {
+      return { path: '/projects/review', replace: true }
     }
     if (!to.meta.projectAccess) return true
     const projectId = String(to.params.id ?? '')
