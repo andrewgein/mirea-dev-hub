@@ -39,6 +39,15 @@ class ReviewRequirement(
     @Column
     var pullRequestNumber: Long? = null,
 
+    @Column(length = 64)
+    var submittedCommitSha: String? = null,
+
+    @Column(length = 255)
+    var submittedBranch: String? = null,
+
+    @Column(columnDefinition = "TEXT")
+    var submissionComment: String? = null,
+
     @Column
     var submittedBy: UUID? = null,
 

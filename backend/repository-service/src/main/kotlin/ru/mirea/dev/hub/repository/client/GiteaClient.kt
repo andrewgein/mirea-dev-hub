@@ -148,12 +148,30 @@ class GiteaClient(
         error("Collaborator pagination limit exceeded")
     }
 
+    fun getCommit(owner: String, repository: String, sha: String): JsonNode =
+        requireNotNull(
+            giteaRestClient.get()
+                .uri("/repos/{owner}/{repo}/git/commits/{sha}?stat=false&verification=false&files=false", owner, repository, sha)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .header("Sudo", owner)
+                .retrieve()
+                .body(JsonNode::class.java)
+        )
+
     fun getBranches(owner: String, repository: String, page: Int): JsonNode {
         return getRepositoryData(owner, repository, "/branches?page={page}&limit=20", page)
     }
 
-    fun getCommits(owner: String, repository: String, page: Int): JsonNode {
-        return getRepositoryData(owner, repository, "/commits?page={page}&limit=20", page)
+    fun getCommits(owner: String, repository: String, page: Int, ref: String? = null): JsonNode {
+        if (ref == null) return getRepositoryData(owner, repository, "/commits?page={page}&limit=20", page)
+        return requireNotNull(
+            giteaRestClient.get()
+                .uri("/repos/{owner}/{repo}/commits?page={page}&limit=20&sha={ref}&stat=false&verification=false&files=false", owner, repository, page, ref)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .header("Sudo", owner)
+                .retrieve()
+                .body(JsonNode::class.java)
+        )
     }
 
     fun getIssues(owner: String, repository: String, page: Int): JsonNode {

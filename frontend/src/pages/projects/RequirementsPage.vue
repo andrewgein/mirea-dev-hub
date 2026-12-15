@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
+import CommitPicker from './CommitPicker.vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useRoles } from '@/entities/session/roles'
 import { usePermissions } from '@/entities/access/access'
@@ -62,7 +63,8 @@ const selectedRepositoryId = computed(() => {
   if (readyRepositories.value.length === 1) return readyRepositories.value[0]?.id ?? ''
   return readyRepositories.value.some(repo => repo.id === form.repositoryId) ? form.repositoryId : ''
 })
-const prNumber = ref('')
+const submissionComment = ref('')
+const submissionCommit = ref<{ branch: string; commitSha: string } | null>(null)
 const decision = ref<RequirementDecision | ''>('')
 const comment = ref('')
 const saving = ref(false)
@@ -70,11 +72,11 @@ const error = ref('')
 const success = ref('')
 const canCreate = computed(() => canReview.value && !!selectedRepositoryId.value && !!form.title.trim() && form.title.length <= 255 && !!form.description.trim() && form.description.length <= 10000)
 const canSubmit = computed(() => canWrite.value && !!selected.value && !detailError.value && ['OPEN', 'SUBMITTED'].includes(selected.value.status) && selected.value.issueNumber !== null)
-const validPr = computed(() => /^[1-9]\d*$/.test(prNumber.value) && Number.isSafeInteger(Number(prNumber.value)))
+const validSubmission = computed(() => !!submissionCommit.value && submissionComment.value.length <= 2000)
 const decisions = computed<RequirementDecision[]>(() => {
   if (!canReview.value || !selected.value || detailError.value) return []
   if (selected.value.status === 'OPEN') return ['WAIVE']
-  if (selected.value.status === 'SUBMITTED') return pull.value?.merged && !pullError.value ? ['ACCEPT', 'RETURN', 'WAIVE'] : ['RETURN', 'WAIVE']
+  if (selected.value.status === 'SUBMITTED') return selected.value.submittedCommitSha || (pull.value?.merged && !pullError.value) ? ['ACCEPT', 'RETURN', 'WAIVE'] : ['RETURN', 'WAIVE']
   return []
 })
 const canDecide = computed(() => !!decision.value && decisions.value.includes(decision.value) && comment.value.length <= 2000 && (decision.value === 'ACCEPT' || !!comment.value.trim()))
@@ -82,7 +84,7 @@ const actionLabels: Record<string, string> = { CREATED: 'Создано', SUBMIT
 function date(value: string) { return new Date(value).toLocaleString('ru-RU') }
 function resetCreate() { Object.assign(form, { repositoryId: '', title: '', description: '', mandatory: true }); showCreate.value = false }
 watch(projectId, () => { page.value = 0; selectedId.value = ''; resetCreate(); error.value = ''; success.value = '' })
-watch(selectedId, () => { historyPage.value = 0; prNumber.value = ''; decision.value = ''; comment.value = ''; error.value = ''; success.value = '' }, { flush: 'sync' })
+watch(selectedId, () => { historyPage.value = 0; submissionComment.value = ''; submissionCommit.value = null; decision.value = ''; comment.value = ''; error.value = ''; success.value = '' }, { flush: 'sync' })
 watch(decisions, options => { if (decision.value && !options.includes(decision.value)) decision.value = '' })
 
 async function refresh(pid: string, requirement?: Requirement) {
@@ -107,12 +109,12 @@ async function create() {
 }
 async function submit() {
   const snapshot = selected.value
-  if (!snapshot || !canSubmit.value || !validPr.value || saving.value) return
+  if (!snapshot || !canSubmit.value || !submissionCommit.value || !validSubmission.value || saving.value) return
   const pid = projectId.value
   saving.value = true; error.value = ''; success.value = ''
   try {
-    const result = await reviewApi.submitRequirement(pid, snapshot.id, { pullRequestNumber: Number(prNumber.value), expectedVersion: snapshot.version })
-    if (pid === projectId.value && selectedId.value === snapshot.id) { prNumber.value = ''; historyPage.value = 0; success.value = 'Требование отправлено на проверку.' }
+    const result = await reviewApi.submitRequirement(pid, snapshot.id, { ...submissionCommit.value, comment: submissionComment.value.trim() || null, expectedVersion: snapshot.version })
+    if (pid === projectId.value && selectedId.value === snapshot.id) { submissionComment.value = ''; historyPage.value = 0; success.value = 'Требование отправлено на проверку.' }
     await refresh(pid, result)
   } catch (err) {
     if (pid === projectId.value && selectedId.value === snapshot.id) error.value = err instanceof Error ? err.message : 'Не удалось отправить требование.'
@@ -187,10 +189,16 @@ async function decide() {
         <template v-else>
           <Badge variant="secondary">{{ labels[selected.status] }}</Badge>
           <p class="whitespace-pre-wrap break-words text-sm">{{ selected.description }}</p>
-          <p class="text-xs text-muted-foreground">{{ selected.mandatory ? 'Обязательное' : 'Необязательное' }} · Версия {{ selected.version }}</p>
+          <p class="text-xs text-muted-foreground">{{ selected.mandatory ? 'Обязательное' : 'Необязательное' }}</p>
           <p v-if="hasPermission('READ_REPOSITORY') && (repositories?.length ?? 0) > 1" class="break-all text-xs text-muted-foreground">Репозиторий: {{ repositories?.find(repo => repo.id === selected?.repositoryId)?.name ?? 'Недоступен' }}</p>
           <p v-if="selected.decisionComment" class="whitespace-pre-wrap break-words rounded-md bg-muted p-3 text-sm">Решение: {{ selected.decisionComment }}</p>
-          <div v-if="selected.pullRequestNumber !== null" class="space-y-2 rounded-md border p-3 text-sm">
+          <div v-if="selected.submittedCommitSha" class="space-y-2 rounded-md border p-3 text-sm">
+            <p class="font-medium">Отправленная версия кода</p>
+            <p class="break-all text-xs text-muted-foreground">{{ selected.submittedBranch }} · {{ selected.submittedCommitSha.slice(0, 12) }}</p>
+            <p v-if="selected.submissionComment" class="whitespace-pre-wrap break-words">{{ selected.submissionComment }}</p>
+            <RouterLink v-if="hasPermission('READ_REPOSITORY')" :to="{ path: `/projects/${projectId}`, query: { repository: selected.repositoryId, ref: selected.submittedCommitSha } }" class="text-primary hover:underline">Посмотреть отправленную версию</RouterLink>
+          </div>
+          <div v-else-if="selected.pullRequestNumber !== null" class="space-y-2 rounded-md border p-3 text-sm">
             <div class="flex items-center justify-between gap-2"><p class="font-medium">Pull Request #{{ selected.pullRequestNumber }}</p><Button v-if="pullError" variant="ghost" size="sm" :disabled="pullLoading" @click="reloadPull()">Повторить</Button></div>
             <p v-if="pullError" class="text-destructive">{{ pullError.message }}</p>
             <p v-else-if="pullLoading && !pull">Загрузка…</p>
@@ -198,20 +206,23 @@ async function decide() {
           </div>
           <p v-if="selected.issueNumber === null && selected.status === 'OPEN'" class="text-sm text-muted-foreground">Дождитесь создания Issue в Gitea перед отправкой на проверку.</p>
           <form v-if="canSubmit" class="space-y-2 border-t pt-4" @submit.prevent="submit">
-            <Label for="review-pr">Номер Pull Request в указанном репозитории</Label><Input id="review-pr" v-model="prNumber" inputmode="numeric" required placeholder="Например, 3" />
-            <Button type="submit" :disabled="saving || !validPr">Отправить на проверку</Button>
+            <CommitPicker :key="selected.id" v-model="submissionCommit" :repository-id="selected.repositoryId" :disabled="saving" />
+            <Label for="review-submission-comment">Комментарий (необязательно)</Label>
+            <Textarea id="review-submission-comment" v-model="submissionComment" maxlength="2000" rows="3" placeholder="Опишите выполненные изменения" />
+            <p class="text-xs text-muted-foreground">На проверку отправляется выбранная версия кода. Сначала отправьте изменения на сервер Git.</p>
+            <Button type="submit" :disabled="saving || !validSubmission">Отправить на проверку</Button>
           </form>
           <form v-if="decisions.length" class="space-y-2 border-t pt-4" @submit.prevent="decide">
             <Label for="review-decision">Решение эксперта</Label>
             <select id="review-decision" v-model="decision" required class="h-9 w-full rounded-md border bg-background px-2 text-sm"><option value="" disabled>Выберите решение</option><option v-for="choice in decisions" :key="choice" :value="choice">{{ decisionLabels[choice] }}</option></select>
-            <p v-if="selected.status === 'SUBMITTED' && !pull?.merged" class="text-xs text-muted-foreground">Принять требование можно только после слияния Pull Request.</p>
+            <p v-if="selected.status === 'SUBMITTED' && !selected.submittedCommitSha && !pull?.merged" class="text-xs text-muted-foreground">Старая отправка привязана к PR. Студент может отправить новую версию кода без PR.</p>
             <Label for="review-comment">Комментарий {{ decision && decision !== 'ACCEPT' ? '(обязательный)' : '' }}</Label><Textarea id="review-comment" v-model="comment" maxlength="2000" rows="3" :required="!!decision && decision !== 'ACCEPT'" />
             <Button type="submit" :disabled="saving || !canDecide">Сохранить решение</Button>
           </form>
           <div class="space-y-3 border-t pt-4">
             <h3 class="font-medium">История требования</h3>
             <p v-if="historyError" class="text-sm text-destructive">{{ historyError.message }}</p><p v-else-if="historyLoading && !history" class="text-sm text-muted-foreground">Загрузка…</p><p v-else-if="!history?.content.length" class="text-sm text-muted-foreground">История пуста.</p>
-            <div v-for="action in history?.content ?? []" :key="action.id" class="space-y-1 rounded-md border p-3 text-sm"><p class="font-medium">{{ actionLabels[action.action] ?? action.action }}</p><p class="text-xs text-muted-foreground">{{ date(action.createdAt) }}</p><p class="break-all text-xs text-muted-foreground">Пользователь: {{ action.actorId }}</p><p v-if="action.pullRequestNumber !== null" class="text-xs">PR #{{ action.pullRequestNumber }}</p><p v-if="action.comment" class="whitespace-pre-wrap break-words">{{ action.comment }}</p></div>
+            <div v-for="action in history?.content ?? []" :key="action.id" class="space-y-1 rounded-md border p-3 text-sm"><p class="font-medium">{{ actionLabels[action.action] ?? action.action }}</p><p class="text-xs text-muted-foreground">{{ date(action.createdAt) }}</p><p class="break-all text-xs text-muted-foreground">Пользователь: {{ action.actorId }}</p><RouterLink v-if="action.submittedCommitSha && selected && hasPermission('READ_REPOSITORY')" :to="{ path: `/projects/${projectId}`, query: { repository: selected.repositoryId, ref: action.submittedCommitSha } }" class="block break-all text-xs text-primary hover:underline">{{ action.submittedBranch }} · {{ action.submittedCommitSha.slice(0, 12) }}</RouterLink><p v-else-if="action.submittedCommitSha" class="break-all text-xs">{{ action.submittedCommitSha.slice(0, 12) }}</p><p v-else-if="action.pullRequestNumber !== null" class="text-xs">PR #{{ action.pullRequestNumber }}</p><p v-if="action.comment" class="whitespace-pre-wrap break-words">{{ action.comment }}</p></div>
             <div v-if="historyPage > 0 || (history?.page.totalPages ?? 0) > 1" class="flex items-center justify-between gap-2 text-sm"><Button variant="outline" size="sm" :disabled="historyPage === 0 || historyLoading" @click="historyPage--">Назад</Button><span>{{ historyPage + 1 }} / {{ Math.max(1, history?.page.totalPages ?? 1) }}</span><Button variant="outline" size="sm" :disabled="!history || historyPage + 1 >= history.page.totalPages || historyLoading" @click="historyPage++">Далее</Button></div>
           </div>
         </template>

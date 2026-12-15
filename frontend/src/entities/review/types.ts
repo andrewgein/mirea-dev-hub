@@ -13,6 +13,9 @@ export interface Requirement {
   status: RequirementStatus
   issueNumber: number | null
   pullRequestNumber: number | null
+  submittedCommitSha: string | null
+  submittedBranch: string | null
+  submissionComment: string | null
   submittedBy: string | null
   decisionBy: string | null
   decisionComment: string | null
@@ -26,6 +29,8 @@ export interface RequirementAction {
   action: string
   comment: string | null
   pullRequestNumber: number | null
+  submittedCommitSha: string | null
+  submittedBranch: string | null
   createdAt: string
 }
 export interface SubmittedPullRequest {
@@ -50,7 +55,7 @@ export interface CreateRequirementRequest {
   description: string
   mandatory: boolean
 }
-export interface SubmitRequirementRequest { pullRequestNumber: number; expectedVersion: number }
+export interface SubmitRequirementRequest { branch: string; commitSha: string; comment: string | null; expectedVersion: number }
 export interface RequirementDecisionRequest {
   decision: RequirementDecision
   comment: string | null

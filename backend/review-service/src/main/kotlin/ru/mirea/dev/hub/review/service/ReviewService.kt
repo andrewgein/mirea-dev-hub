@@ -94,7 +94,9 @@ class ReviewService(
     fun submit(
         projectId: UUID,
         requirementId: UUID,
-        pullRequestNumber: Long,
+        branch: String,
+        commitSha: String,
+        comment: String?,
         expectedVersion: Long,
         actor: ReviewActor
     ): ReviewRequirement {
@@ -115,29 +117,33 @@ class ReviewService(
             throw conflict("Requirement cannot be submitted")
         }
 
-        val pullRequest = repositoryClient.getPullRequest(
-            projectId = projectId,
-            repositoryId = requirement.repositoryId,
-            number = pullRequestNumber
-        )
-
-        if (pullRequest.state != "open" && !pullRequest.merged) {
-            throw conflict("Pull request is closed without merge")
+        if (branch.isBlank() || branch.length > 255 || branch.any { it.isISOControl() } ||
+            !commitSha.matches(Regex("[0-9a-f]{40}|[0-9a-f]{64}"))) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid branch or commit")
         }
+        // Branch is informational; the immutable SHA is authoritative.
+        val sha = repositoryClient.validateReviewCommit(projectId, requirement.repositoryId, commitSha)
+        val normalizedComment = comment?.trim()?.takeIf { it.isNotEmpty() }
 
         if (requirement.status == RequirementStatus.SUBMITTED &&
-            requirement.pullRequestNumber == pullRequestNumber
+            requirement.submittedCommitSha == sha && requirement.submittedBranch == branch &&
+            requirement.submissionComment == normalizedComment && requirement.submittedBy == actor.id
         ) {
             return requirement
         }
 
         requirement.status = RequirementStatus.SUBMITTED
-        requirement.pullRequestNumber = pullRequestNumber
+        requirement.pullRequestNumber = null
+        requirement.submittedCommitSha = sha
+        requirement.submittedBranch = branch
+        requirement.submissionComment = normalizedComment
         requirement.submittedBy = actor.id
+        requirement.decisionBy = null
+        requirement.decisionComment = null
         requirement.updatedAt = Instant.now()
         requirementRepository.flush()
 
-        recordAction(requirement, actor.id, "SUBMITTED")
+        recordAction(requirement, actor.id, "SUBMITTED", normalizedComment)
 
         eventPublisher.publish("REQUIREMENT_SUBMITTED", requirement, actor.id)
 
@@ -178,15 +184,11 @@ class ReviewService(
 
                 requireSubmitted(requirement)
 
-                val pullRequest =
-                    repositoryClient.getPullRequest(
-                        projectId = projectId,
-                        repositoryId = requirement.repositoryId,
-                        number = requireNotNull(requirement.pullRequestNumber)
-                    )
-
-                if (!pullRequest.merged) {
-                    throw conflict("Pull request must be merged")
+                // Preserve the old rule only for submissions made before commit-based review.
+                if (requirement.submittedCommitSha == null) {
+                    val number = requirement.pullRequestNumber ?: throw conflict("Requirement has no submitted version")
+                    val pullRequest = repositoryClient.getPullRequest(projectId, requirement.repositoryId, number)
+                    if (!pullRequest.merged) throw conflict("Legacy pull request must be merged or requirement resubmitted")
                 }
 
                 requirement.status = RequirementStatus.ACCEPTED
@@ -350,8 +352,9 @@ class ReviewService(
                 actorId = actorId,
                 action = action,
                 comment = comment,
-                pullRequestNumber =
-                    requirement.pullRequestNumber
+                pullRequestNumber = requirement.pullRequestNumber,
+                submittedCommitSha = requirement.submittedCommitSha,
+                submittedBranch = requirement.submittedBranch
             )
         )
     }

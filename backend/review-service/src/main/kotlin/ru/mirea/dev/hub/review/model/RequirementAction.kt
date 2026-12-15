@@ -26,6 +26,12 @@ class RequirementAction(
     @Column(name = "pull_request_number")
     val pullRequestNumber: Long? = null,
 
+    @Column(length = 64)
+    val submittedCommitSha: String? = null,
+
+    @Column(length = 255)
+    val submittedBranch: String? = null,
+
     @Column(name = "created_at", nullable = false)
     val createdAt: Instant = Instant.now()
 

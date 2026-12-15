@@ -29,6 +29,19 @@ class RepositoryClient(
         }
     }
 
+    fun validateReviewCommit(projectId: UUID, repositoryId: UUID, sha: String): String {
+        val request = ValidateReviewCommitRequest.newBuilder()
+            .setProjectId(projectId.toString())
+            .setRepositoryId(repositoryId.toString())
+            .setCommitSha(sha)
+            .build()
+        val response = InternalGrpcClient.execute {
+            stub.withDeadlineAfter(25, TimeUnit.SECONDS).validateReviewCommit(request)
+        }
+        check(response.commitSha == sha)
+        return response.commitSha
+    }
+
     fun ensureIssue(requirement: ReviewRequirement): Long {
 
         val request = EnsureIssueRequest.newBuilder()

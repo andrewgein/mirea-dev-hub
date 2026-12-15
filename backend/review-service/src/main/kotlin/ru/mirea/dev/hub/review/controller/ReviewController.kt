@@ -75,7 +75,9 @@ class ReviewController(
             reviewService.submit(
                 projectId = projectId,
                 requirementId = requirementId,
-                pullRequestNumber = request.pullRequestNumber,
+                branch = request.branch,
+                commitSha = request.commitSha,
+                comment = request.comment,
                 expectedVersion = request.expectedVersion,
                 actor = jwt.toActor()
             )

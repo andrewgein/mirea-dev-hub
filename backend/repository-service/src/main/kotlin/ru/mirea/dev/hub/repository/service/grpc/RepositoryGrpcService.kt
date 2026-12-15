@@ -35,6 +35,16 @@ class RepositoryGrpcService(
                 .build()
         }
 
+    override fun validateReviewCommit(
+        request: ValidateReviewCommitRequest,
+        observer: StreamObserver<ValidateReviewCommitResponse>
+    ) = execute(observer) {
+        val sha = reviewRepositoryService.validateReviewCommit(
+            UUID.fromString(request.projectId), UUID.fromString(request.repositoryId), request.commitSha
+        )
+        ValidateReviewCommitResponse.newBuilder().setCommitSha(sha).build()
+    }
+
     override fun ensureIssue(request: EnsureIssueRequest, observer: StreamObserver<EnsureIssueResponse>) =
         execute(observer) {
             require(request.title.isNotBlank())

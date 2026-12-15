@@ -70,8 +70,9 @@ class RepositoryController(
     fun getCommits(
         @PathVariable id: UUID,
         @RequestParam(defaultValue = "1")
-        @Min(1) page: Int
-    ) = repositoryService.getCommits(id, page)
+        @Min(1) page: Int,
+        @RequestParam(required = false) ref: String?
+    ) = repositoryService.getCommits(id, page, ref)
 
     @GetMapping("/{id}/issues")
     fun getIssues(

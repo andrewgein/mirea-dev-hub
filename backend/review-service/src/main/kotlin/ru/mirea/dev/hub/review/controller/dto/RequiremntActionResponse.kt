@@ -10,6 +10,8 @@ data class RequirementActionResponse(
     val action: String,
     val comment: String?,
     val pullRequestNumber: Long?,
+    val submittedCommitSha: String?,
+    val submittedBranch: String?,
     val createdAt: Instant
 
 ) {
@@ -21,6 +23,8 @@ data class RequirementActionResponse(
                 action = action.action,
                 comment = action.comment,
                 pullRequestNumber = action.pullRequestNumber,
+                submittedCommitSha = action.submittedCommitSha,
+                submittedBranch = action.submittedBranch,
                 createdAt = action.createdAt
             )
     }

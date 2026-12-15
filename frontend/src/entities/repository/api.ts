@@ -26,7 +26,11 @@ export const repositoryApi = {
     return api<RepositoryFile>(`${path(id)}/file?${new URLSearchParams({ ref, path: file })}`, { signal })
   },
   getBranches(id: string, page = 1) { return api<Branch[]>(`${path(id)}/branches?page=${page}`) },
-  getCommits(id: string, page = 1) { return api<Commit[]>(`${path(id)}/commits?page=${page}`) },
+  getCommits(id: string, page = 1, ref?: string) {
+    const query = new URLSearchParams({ page: String(page) })
+    if (ref) query.set('ref', ref)
+    return api<Commit[]>(`${path(id)}/commits?${query}`)
+  },
   getIssues(id: string, page = 1) { return api<Issue[]>(`${path(id)}/issues?page=${page}`) },
   getPullRequests(id: string, page = 1) { return api<PullRequestSummary[]>(`${path(id)}/pulls?page=${page}`) },
   getPullRequest(id: string, number: number) { return api<PullRequest>(`${path(id)}/pulls/${number}`) },

@@ -210,10 +210,13 @@ class RepositoryService(
             }
     }
 
-    fun getCommits(id: UUID, page: Int): List<Map<String, Any?>> {
+    fun getCommits(id: UUID, page: Int, ref: String? = null): List<Map<String, Any?>> {
         val repo = getReadyRepository(id)
+        if (ref != null && !RepositoryPreview.validRef(ref)) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid Git ref")
+        }
         return giteaClient
-            .getCommits(repo.ownerUsername, repo.name, page)
+            .getCommits(repo.ownerUsername, repo.name, page, ref)
             .map {
                 mapOf(
                     "sha" to it.path("sha").asText(),

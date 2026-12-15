@@ -102,6 +102,16 @@ class ReviewRepositoryService(
         )
     }
 
+    @Transactional(readOnly = true)
+    fun validateReviewCommit(projectId: UUID, repositoryId: UUID, sha: String): String {
+        require(sha.matches(Regex("[0-9a-f]{40}|[0-9a-f]{64}")))
+        val repo = findRepository(projectId, repositoryId)
+        requireReady(repo)
+        val actual = giteaClient.getCommit(repo.ownerUsername, repo.name, sha).path("sha").asText()
+        if (actual != sha) throw ResponseStatusException(HttpStatus.CONFLICT, "Commit not found in repository")
+        return actual
+    }
+
     private fun requireReady(repo: GitRepository) {
 
         if (repo.status != RepositoryStatus.READY || repo.giteaId == null) {

@@ -16,6 +16,9 @@ service RepositoryRpc {
     rpc GetPullRequest(GetPullRequestRequest)
         returns (GetPullRequestResponse);
 
+    rpc ValidateReviewCommit(ValidateReviewCommitRequest)
+        returns (ValidateReviewCommitResponse);
+
     rpc PrepareTransfer(PrepareTransferRequest)
       returns (PrepareTransferResponse);
 
@@ -44,6 +47,16 @@ message EnsureIssueRequest {
 
 message EnsureIssueResponse {
     int64 issue_number = 1;
+}
+
+message ValidateReviewCommitRequest {
+    string repository_id = 1;
+    string project_id = 2;
+    string commit_sha = 3;
+}
+
+message ValidateReviewCommitResponse {
+    string commit_sha = 1;
 }
 
 message GetPullRequestRequest {
