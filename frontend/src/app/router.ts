@@ -46,7 +46,8 @@ const routes: RouteRecordRaw[] = [
   },
   { path: '/notifications', component: () => import('../pages/notifications/NotificationsPage.vue') },
   { path: '/profile', component: () => import('../pages/profile/ProfilePage.vue') },
-  { path: '/transfers', component: () => import('../pages/transfers/TransfersPage.vue'), meta: { roles: ADMIN_ROLES } },
+  { path: '/transfers', redirect: '/search' },
+  { path: '/admin/organization', component: () => import('../pages/admin/OrganizationPage.vue'), meta: { roles: ADMIN_ROLES } },
   { path: '/admin/accounts', component: () => import('../pages/admin/AccountsPage.vue'), meta: { roles: ADMIN_ROLES } },
   { path: '/access-denied', component: () => import('../pages/not-found/AccessPage.vue'), meta: { public: true } },
   { path: '/access-unavailable', component: () => import('../pages/not-found/AccessPage.vue'), meta: { public: true } },
@@ -71,6 +72,10 @@ router.beforeEach(async to => {
     })
     if (to.meta.roles && !hasAnyRole(account.roles, to.meta.roles)) {
       return { path: '/access-denied', replace: true }
+    }
+    if (to.path === '/projects' && account.roles.includes('ADMIN') &&
+        !account.roles.includes('STUDENT') && !account.roles.includes('EXPERT')) {
+      return { path: '/search', replace: true }
     }
     if (!to.meta.projectAccess) return true
     const projectId = String(to.params.id ?? '')

@@ -3,7 +3,7 @@ import LogoutMenuItem from './LogoutMenuItem.vue'
 import NotificationBell from './NotificationBell.vue'
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { ChevronDown, ClipboardCheck, FolderKanban, UserRound, Search } from 'lucide-vue-next'
+import { ChevronDown, ClipboardCheck, FolderKanban, UserRound, Search, UsersRound, Network } from 'lucide-vue-next'
 import { useRoles } from '@/entities/session/roles'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 
 const route = useRoute()
-const { data: session, isAdmin, isReviewer } = useRoles(
+const { data: session, isAdmin, isReviewer, isStudent } = useRoles(
   computed(() => route.path !== '/register'),
 )
 
@@ -53,14 +53,14 @@ const { data: session, isAdmin, isReviewer } = useRoles(
               <ChevronDown class="size-4 text-muted-foreground" aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" class="w-52">
+          <DropdownMenuContent align="end" class="w-64">
             <DropdownMenuItem as-child>
               <RouterLink to="/profile">
                 <UserRound class="mr-2 size-4" aria-hidden="true" />
                 Профиль
               </RouterLink>
             </DropdownMenuItem>
-            <DropdownMenuItem v-if="session?.username" as-child>
+            <DropdownMenuItem v-if="session?.username && (!isAdmin || isStudent || isReviewer)" as-child>
               <RouterLink to="/projects/mine">
                 <FolderKanban class="mr-2 size-4" aria-hidden="true" />
                 Мои проекты
@@ -73,9 +73,17 @@ const { data: session, isAdmin, isReviewer } = useRoles(
               </RouterLink>
             </DropdownMenuItem>
             <DropdownMenuItem v-if="isAdmin" as-child>
-              <RouterLink to="/admin/accounts">Управление аккаунтами</RouterLink>
+              <RouterLink to="/admin/accounts">
+                <UsersRound class="mr-2 size-4" aria-hidden="true" />
+                Управление аккаунтами
+              </RouterLink>
             </DropdownMenuItem>
-            <DropdownMenuItem v-if="isAdmin" as-child><RouterLink to="/transfers">Заявки на передачу</RouterLink></DropdownMenuItem>
+            <DropdownMenuItem v-if="isAdmin" as-child>
+              <RouterLink to="/admin/organization">
+                <Network class="mr-2 size-4" aria-hidden="true" />
+                Организационная структура
+              </RouterLink>
+            </DropdownMenuItem>
             <DropdownMenuItem as-child>
               <NotificationBell v-if="session?.username && route.path !== '/register'" :account-key="session.username" />
             </DropdownMenuItem>

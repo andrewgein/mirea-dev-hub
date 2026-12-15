@@ -10,11 +10,11 @@ import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import TransferRequestDetails from './TransferRequestDetails.vue'
 
-const props = defineProps<{ project: Project; mode: 'owner' | 'requester' }>()
+const props = defineProps<{ project: Project; mode: 'owner' | 'requester'; hideEmpty?: boolean }>()
 const client = useQueryClient()
-const { data: session, isStudent: student } = useRoles()
+const { data: session, isAdmin: admin, isStudent: student } = useRoles()
 const owner = computed(() => !!session.value && props.project.ownerId === session.value.id)
-const visible = computed(() => props.mode === 'owner' ? owner.value : student.value && !owner.value)
+const visible = computed(() => props.mode === 'owner' ? owner.value || admin.value : student.value && !owner.value)
 const eligible = computed(() => props.mode === 'requester' && visible.value && props.project.status === 'SUSPENDED' && props.project.visibility === 'UNIVERSITY')
 const queryKey = computed(() => ['transfers', 'project', session.value?.id, props.project.id, props.mode])
 const query = useQuery({
@@ -50,7 +50,8 @@ async function submit() {
 </script>
 
 <template>
-  <section v-if="visible && (mode === 'owner' || eligible || latest)" class="min-w-0 space-y-3">
+  <section v-if="visible && (mode === 'owner' ? (!hideEmpty || latest || loadError) : (eligible || latest))" class="min-w-0 space-y-3">
+    <h2 v-if="hideEmpty && latest" class="text-sm font-semibold">Заявка на передачу проекта</h2>
     <p v-if="isPending" class="text-sm text-muted-foreground">Загрузка заявки…</p>
     <div v-else-if="loadError" class="flex flex-wrap items-center gap-2 text-sm text-destructive" role="alert">
       Не удалось загрузить заявку.
