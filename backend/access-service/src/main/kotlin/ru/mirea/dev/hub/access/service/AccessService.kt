@@ -179,10 +179,12 @@ class AccessService(
             emptySet()
         }
 
-        val visibilityPermissions = if (actor.isUniversityMember && project.visibility == "UNIVERSITY") {
-            setOf(ProjectPermission.READ_PROJECT)
-        } else {
-            emptySet()
+        val visibilityPermissions = when {
+            actor.isExpert && project.visibility in setOf("RESTRICTED", "UNIVERSITY") ->
+                setOf(ProjectPermission.READ_PROJECT, ProjectPermission.READ_REPOSITORY)
+            actor.isUniversityMember && project.visibility == "UNIVERSITY" ->
+                setOf(ProjectPermission.READ_PROJECT)
+            else -> emptySet()
         }
 
         return memberPermissions + visibilityPermissions

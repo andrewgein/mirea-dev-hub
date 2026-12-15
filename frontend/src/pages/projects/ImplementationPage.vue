@@ -25,7 +25,7 @@ const { data: project } = useProject(id)
 const { hasPermission, isPending: permissionsPending, error: permissionsError } = usePermissions(id)
 const { data: current, isPending, error: loadError, refetch } = useImplementation(id)
 const canViewHistory = computed(() => canReadReview(hasPermission, reviewer.value))
-const available = computed(() => project.value?.visibility === 'UNIVERSITY' && project.value?.status !== 'ARCHIVED')
+const available = computed(() => Boolean(project.value && (project.value.visibility === 'UNIVERSITY' || project.value.visibility === 'RESTRICTED') && project.value.status !== 'ARCHIVED'))
 const targets = computed(() => {
   if (!current.value || loadError.value || !available.value || permissionsError.value || !hasPermission('READ_PROJECT')) return []
   const options = allowedTransitions[current.value.status]
@@ -101,7 +101,7 @@ async function submit() {
         <template v-else-if="current">
           <Badge variant="secondary" class="whitespace-normal text-sm">{{ labels[current.status] }}</Badge>
           <p v-if="current.updatedAt" class="text-sm text-muted-foreground">Последнее изменение: {{ new Date(current.updatedAt).toLocaleString('ru-RU') }}</p>
-          <p v-if="project && !available" class="text-sm text-muted-foreground">Изменение стадии доступно только неархивированным проектам с видимостью «Университету».</p>
+          <p v-if="project && !available" class="text-sm text-muted-foreground">Изменение стадии доступно только неархивированным открытым и ограниченным проектам.</p>
           <p v-else-if="current.status === 'IMPLEMENTED'" class="text-sm text-muted-foreground">Внедрение завершено.</p>
           <p v-else-if="permissionsPending" class="text-sm text-muted-foreground">Проверка прав доступа…</p>
           <p v-else-if="permissionsError" class="text-sm text-muted-foreground">Не удалось проверить разрешения.</p>

@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/vue-query'
 import { ArrowLeft, FolderPlus } from 'lucide-vue-next'
 import { projectApi } from '@/entities/project/api'
 import { useRoles } from '@/entities/session/roles'
-import { projectTypes, projectVisibilities, typeLabels, visibilityLabels, type ProjectType, type ProjectVisibility } from '@/entities/project/types'
+import { projectTypes, projectVisibilities, typeLabels, visibilityLabels, visibilityDescriptions, type ProjectType, type ProjectVisibility } from '@/entities/project/types'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -55,7 +55,7 @@ async function submit() {
           <div class="space-y-2"><Label for="description">Описание</Label><Textarea id="description" v-model="description" rows="5" maxlength="10000" /></div>
           <div class="grid gap-5 sm:grid-cols-2">
             <div class="space-y-2"><Label for="type">Тип проекта</Label><select id="type" v-model="type" class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"><option v-for="item in projectTypes" :key="item" :value="item">{{ typeLabels[item] }}</option></select></div>
-            <div class="space-y-2"><Label for="visibility">Видимость</Label><select id="visibility" v-model="visibility" class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"><option v-for="item in projectVisibilities" :key="item" :value="item">{{ visibilityLabels[item] }}</option></select></div>
+            <div class="space-y-2"><Label for="visibility">Видимость</Label><select id="visibility" v-model="visibility" class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"><option v-for="item in projectVisibilities" :key="item" :value="item">{{ visibilityLabels[item] }}</option></select><p class="text-xs text-muted-foreground">{{ visibilityDescriptions[visibility] }}</p></div>
           </div>
           <Alert v-if="error" variant="destructive"><AlertTitle>Проект не создан</AlertTitle><AlertDescription>{{ error }}</AlertDescription></Alert>
           <div class="flex justify-end gap-3 border-t pt-5"><Button as-child variant="outline"><RouterLink to="/projects">Отмена</RouterLink></Button><Button type="submit" :disabled="!canCreateProject || saving || !name.trim()">{{ saving ? 'Создание…' : 'Создать проект' }}</Button></div>

@@ -36,6 +36,8 @@ class ProjectService(
             admin = actor.isAdmin,
             universityMember = actor.isUniversityMember,
             visibility = ProjectVisibility.UNIVERSITY,
+            expert = actor.isExpert,
+            restrictedVisibility = ProjectVisibility.RESTRICTED,
             memberProjectIds = memberProjectIds,
             type = type,
             status = status,
@@ -65,6 +67,8 @@ class ProjectService(
             admin = false,
             universityMember = false,
             visibility = ProjectVisibility.UNIVERSITY,
+            expert = false,
+            restrictedVisibility = ProjectVisibility.RESTRICTED,
             memberProjectIds = memberProjectIds,
             type = null,
             status = null,
@@ -102,7 +106,8 @@ class ProjectService(
             val member = project.id in memberProjectIds
             when (scope) {
                 ProjectSearchScope.GLOBAL -> actor.isAdmin || owned || member ||
-                        (actor.isUniversityMember && project.visibility == ProjectVisibility.UNIVERSITY)
+                        (actor.isUniversityMember && project.visibility == ProjectVisibility.UNIVERSITY) ||
+                        (actor.isExpert && project.visibility == ProjectVisibility.RESTRICTED)
                 ProjectSearchScope.PERSONAL -> owned || member
                 ProjectSearchScope.OWNED -> owned
                 ProjectSearchScope.MEMBER -> member && !owned

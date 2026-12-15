@@ -9,6 +9,6 @@ data class ProjectInfo(
     val status: String
 ) {
     val availableForImplementation: Boolean
-        get() = visibility == "UNIVERSITY" && status != "ARCHIVED"
+        get() = visibility in setOf("RESTRICTED", "UNIVERSITY") && status != "ARCHIVED"
 
 }

@@ -29,6 +29,10 @@ interface ProjectRepository : JpaRepository<Project, UUID> {
                 :universityMember = true
                 AND p.visibility = :visibility
             )
+            OR (
+                :expert = true
+                AND p.visibility = :restrictedVisibility
+            )
             OR p.id IN :memberProjectIds
         )
         AND (:type IS NULL OR p.type = :type)
@@ -40,6 +44,8 @@ interface ProjectRepository : JpaRepository<Project, UUID> {
         @Param("admin") admin: Boolean,
         @Param("universityMember") universityMember: Boolean,
         @Param("visibility") visibility: ProjectVisibility,
+        @Param("expert") expert: Boolean,
+        @Param("restrictedVisibility") restrictedVisibility: ProjectVisibility,
         @Param("type") type: ProjectType?,
         @Param("status") status: ProjectStatus?,
         @Param("memberProjectIds") memberProjectIds: Collection<UUID>,

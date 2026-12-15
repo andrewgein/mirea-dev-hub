@@ -10,6 +10,9 @@ data class ProjectActor(
     val isAdmin: Boolean
         get() = "ADMIN" in roles
 
+    val isExpert: Boolean
+        get() = "EXPERT" in roles
+
     val isUniversityMember: Boolean
         get() = roles.any {
             it in setOf(

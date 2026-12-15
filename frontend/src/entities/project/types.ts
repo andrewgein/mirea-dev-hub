@@ -1,6 +1,6 @@
 export const projectTypes = ['COURSEWORK', 'GRADUATION_WORK', 'HACKATHON', 'RESEARCH', 'PERSONAL', 'OTHER'] as const
 export const projectStatuses = ['IN_DEVELOPMENT', 'SUSPENDED', 'COMPLETED', 'ARCHIVED'] as const
-export const projectVisibilities = ['PRIVATE', 'UNIVERSITY'] as const
+export const projectVisibilities = ['PRIVATE', 'RESTRICTED', 'UNIVERSITY'] as const
 
 export type ProjectType = typeof projectTypes[number]
 export type ProjectStatus = typeof projectStatuses[number]
@@ -60,5 +60,11 @@ export const statusLabels: Record<ProjectStatus, string> = {
   IN_DEVELOPMENT: 'В разработке', SUSPENDED: 'Приостановлен', COMPLETED: 'Завершён', ARCHIVED: 'В архиве',
 }
 export const visibilityLabels: Record<ProjectVisibility, string> = {
-  PRIVATE: 'Приватный', UNIVERSITY: 'Университету',
+  PRIVATE: 'Закрытый', RESTRICTED: 'Ограниченный', UNIVERSITY: 'Открытый',
+}
+
+export const visibilityDescriptions: Record<ProjectVisibility, string> = {
+  PRIVATE: 'Только владелец и приглашённые участники. Экспертиза недоступна.',
+  RESTRICTED: 'Владелец, участники и эксперты. Остальные пользователи не видят проект.',
+  UNIVERSITY: 'Информация доступна пользователям университета. Код — участникам с соответствующими правами и экспертам.',
 }

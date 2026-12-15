@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/vue-query'
 import { projectApi } from '@/entities/project/api'
 import { usePermissions } from '@/entities/access/access'
 import { useProject } from '@/entities/project/project'
-import { projectTypes, projectStatuses, projectVisibilities, typeLabels, statusLabels, visibilityLabels, type Project, type UpdateProjectRequest } from '@/entities/project/types'
+import { projectTypes, projectStatuses, projectVisibilities, typeLabels, statusLabels, visibilityLabels, visibilityDescriptions, type Project, type UpdateProjectRequest } from '@/entities/project/types'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -63,6 +63,8 @@ async function apply(archive = false) {
   if (!archive && project.value) {
     if (!canChangeVisibility.value && form.value.visibility !== project.value.visibility) return
     if (!canArchive.value && form.value.status !== project.value.status && (form.value.status === 'ARCHIVED' || project.value.status === 'ARCHIVED')) return
+    if (form.value.visibility === 'PRIVATE' && project.value.visibility !== 'PRIVATE' &&
+      !window.confirm('Закрыть проект? Эксперты без роли в проекте потеряют доступ. Изменение стадии внедрения будет недоступно до повторного открытия проекта. Текущая стадия и история сохранятся.')) return
   }
   saving.value = true
   error.value = ''
@@ -110,7 +112,7 @@ async function apply(archive = false) {
           <div class="space-y-2"><Label for="edit-description">Описание</Label><Textarea id="edit-description" v-model="form.description" rows="5" maxlength="10000" /></div>
           <div class="space-y-2"><Label for="edit-type">Тип</Label><select id="edit-type" v-model="form.type" class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"><option v-for="item in projectTypes" :key="item" :value="item">{{ typeLabels[item] }}</option></select></div>
           <div class="space-y-2"><Label for="edit-status">Статус</Label><select id="edit-status" v-model="form.status" class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"><option v-for="item in allowedStatuses" :key="item" :value="item">{{ statusLabels[item] }}</option></select></div>
-          <div class="space-y-2"><Label for="edit-visibility">Видимость</Label><select id="edit-visibility" v-model="form.visibility" :disabled="!canChangeVisibility" class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"><option v-for="item in projectVisibilities" :key="item" :value="item">{{ visibilityLabels[item] }}</option></select></div>
+          <div class="space-y-2"><Label for="edit-visibility">Видимость</Label><select id="edit-visibility" v-model="form.visibility" :disabled="!canChangeVisibility" class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"><option v-for="item in projectVisibilities" :key="item" :value="item">{{ visibilityLabels[item] }}</option></select><p class="text-xs text-muted-foreground">{{ visibilityDescriptions[form.visibility] }}</p></div>
         </fieldset>
         <div class="flex flex-wrap gap-2"><Button type="submit" :disabled="saving || !canEdit || !dirty || !form.name.trim()">Сохранить</Button><Button type="button" variant="outline" :disabled="saving || !dirty" @click="reset">Отменить изменения</Button></div>
       </form>
