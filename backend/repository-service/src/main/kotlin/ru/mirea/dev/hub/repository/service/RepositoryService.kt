@@ -227,6 +227,37 @@ class RepositoryService(
             }
     }
 
+    fun getCommit(id: UUID, sha: String): Map<String, Any> {
+        val repo = getReadyRepository(id)
+        requireCommitSha(sha)
+        val commit = readGitea { giteaClient.getCommit(repo.ownerUsername, repo.name, sha, includeFiles = true) }
+        if (!commit.path("sha").asText().equals(sha, ignoreCase = true)) {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "Commit not found")
+        }
+        val author = commit.path("commit").path("author")
+        return mapOf(
+            "sha" to commit.path("sha").asText(),
+            "message" to commit.path("commit").path("message").asText(),
+            "author" to author.path("name").asText(),
+            "createdAt" to commit.path("created").asText().ifBlank { author.path("date").asText() },
+            "parents" to commit.path("parents").map { it.path("sha").asText() },
+            "files" to commit.path("files").map { it.path("filename").asText() }.filter { it.isNotBlank() }
+        )
+    }
+
+    fun getCommitDiff(id: UUID, sha: String): Map<String, Any> {
+        val repo = getReadyRepository(id)
+        requireCommitSha(sha)
+        val (content, truncated) = giteaClient.getCommitDiff(repo.ownerUsername, repo.name, sha)
+        return mapOf("content" to content, "truncated" to truncated)
+    }
+
+    private fun requireCommitSha(sha: String) {
+        if (!sha.matches(Regex("[0-9a-f]{40}|[0-9a-f]{64}"))) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid commit SHA")
+        }
+    }
+
     fun getIssues(id: UUID, page: Int): List<Map<String, Any?>> {
         val repo = getReadyRepository(id)
         return giteaClient

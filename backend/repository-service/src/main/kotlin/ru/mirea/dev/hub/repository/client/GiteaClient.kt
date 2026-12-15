@@ -148,15 +148,38 @@ class GiteaClient(
         error("Collaborator pagination limit exceeded")
     }
 
-    fun getCommit(owner: String, repository: String, sha: String): JsonNode =
+    fun getCommit(owner: String, repository: String, sha: String, includeFiles: Boolean = false): JsonNode =
         requireNotNull(
             giteaRestClient.get()
-                .uri("/repos/{owner}/{repo}/git/commits/{sha}?stat=false&verification=false&files=false", owner, repository, sha)
+                .uri("/repos/{owner}/{repo}/git/commits/{sha}?stat=false&verification=false&files={files}", owner, repository, sha, includeFiles)
                 .header(HttpHeaders.AUTHORIZATION, authorization)
                 .header("Sudo", owner)
                 .retrieve()
                 .body(JsonNode::class.java)
         )
+
+    fun getCommitDiff(owner: String, repository: String, sha: String): Pair<String, Boolean> {
+        val maxBytes = 512 * 1024
+        return giteaRestClient.get()
+            .uri("/repos/{owner}/{repo}/git/commits/{sha}.diff", owner, repository, sha)
+            .header(HttpHeaders.AUTHORIZATION, authorization)
+            .header("Sudo", owner)
+            .exchange { _, response ->
+                if (!response.statusCode.is2xxSuccessful) {
+                    throw org.springframework.web.server.ResponseStatusException(
+                        when (response.statusCode.value()) {
+                            404 -> org.springframework.http.HttpStatus.NOT_FOUND
+                            409, 422 -> org.springframework.http.HttpStatus.CONFLICT
+                            else -> org.springframework.http.HttpStatus.BAD_GATEWAY
+                        }, "Unable to read commit diff"
+                    )
+                }
+                val bytes = response.body.readNBytes(maxBytes + 1)
+                val truncated = bytes.size > maxBytes
+                val content = String(bytes, 0, minOf(bytes.size, maxBytes), Charsets.UTF_8)
+                content to truncated
+            } ?: error("Empty Gitea response")
+    }
 
     fun getBranches(owner: String, repository: String, page: Int): JsonNode {
         return getRepositoryData(owner, repository, "/branches?page={page}&limit=20", page)

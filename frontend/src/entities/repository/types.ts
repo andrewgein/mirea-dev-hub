@@ -28,6 +28,11 @@ export interface CreateRepositoryRequest { name: string }
 export interface GitCredentials { username: string; password: string }
 export interface Branch { name: string; commit: string; protected: boolean }
 export interface Commit { sha: string; message: string; author: string; createdAt: string }
+export interface CommitDetail extends Commit {
+  parents: string[]
+  files: string[]
+}
+export interface CommitDiff { content: string; truncated: boolean }
 export interface Issue {
   number: number
   title: string

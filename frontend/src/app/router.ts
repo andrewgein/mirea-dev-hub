@@ -100,7 +100,7 @@ router.beforeEach(async to => {
         if (!canReadReview(has, reviewer)) return { path: `${base}/implementation/history`, replace: true }
         break
       case 'code':
-        if (!has('READ_REPOSITORY') && (to.query.tab || to.query.ref || to.query.path || to.query.repository || to.query.file)) {
+        if (!has('READ_REPOSITORY') && (to.query.tab || to.query.ref || to.query.path || to.query.repository || to.query.file || to.query.commit)) {
           return { path: base, replace: true }
         }
         break

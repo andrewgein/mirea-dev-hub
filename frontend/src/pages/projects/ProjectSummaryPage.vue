@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import RepositoryBrowser from '@/widgets/repository-browser/RepositoryBrowser.vue'
+import CommitDetails from './CommitDetails.vue'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { usePermissions } from '@/entities/access/access'
 import { repositoryApi } from '@/entities/repository/api'
@@ -55,6 +56,7 @@ const tabs = [
 type Tab = typeof tabs[number]['id']
 type DataTab = Exclude<Tab, 'code'>
 const tab = computed<Tab>(() => tabs.find(item => item.id === route.query.tab)?.id ?? 'code')
+const commitSha = computed(() => typeof route.query.commit === 'string' ? route.query.commit : '')
 const page = ref(1)
 const number = ref<number | null>(null)
 const showDiff = ref(false)
@@ -115,7 +117,7 @@ function openPull(value: number) { number.value = value; showDiff.value = false;
 const key = (kind: DataTab) => computed(() => ['repository', selectedId.value, kind, page.value])
 const enabled = (kind: DataTab) => computed(() => ready.value && tab.value === kind)
 const branches = useQuery({ queryKey: key('branches'), queryFn: () => repositoryApi.getBranches(selectedId.value, page.value), enabled: enabled('branches'), retry: false })
-const commits = useQuery({ queryKey: key('commits'), queryFn: () => repositoryApi.getCommits(selectedId.value, page.value), enabled: enabled('commits'), retry: false })
+const commits = useQuery({ queryKey: key('commits'), queryFn: () => repositoryApi.getCommits(selectedId.value, page.value), enabled: computed(() => ready.value && tab.value === 'commits' && !commitSha.value), retry: false })
 const pulls = useQuery({ queryKey: key('pulls'), queryFn: () => repositoryApi.getPullRequests(selectedId.value, page.value), enabled: enabled('pulls'), retry: false })
 const { data: branchItems } = branches
 const { data: commitItems } = commits
@@ -216,6 +218,7 @@ async function mergePull() {
               </details>
             </template>
           </RepositoryBrowser>
+          <CommitDetails v-else-if="tab === 'commits' && commitSha" :key="`${current.id}:${commitSha}`" :project-id="projectId" :repository-id="current.id" :sha="commitSha" />
           <template v-else>
           <p v-if="itemsLoading" class="text-sm text-muted-foreground">Загрузка…</p>
           <Alert v-else-if="itemsError" variant="destructive"><AlertDescription>{{ itemsError.message }}</AlertDescription></Alert>
@@ -227,7 +230,8 @@ async function mergePull() {
           </div>
           <div v-else-if="tab === 'commits'" class="divide-y rounded-md border">
             <div v-for="item in commitItems" :key="item.sha" class="space-y-1 p-3 text-sm">
-              <p class="whitespace-pre-wrap break-words font-medium">{{ item.message }}</p><p class="text-xs text-muted-foreground">{{ item.author }} · {{ date(item.createdAt) }} · <code>{{ short(item.sha) }}</code></p>
+              <RouterLink :to="{ query: { repository: selectedId, tab: 'commits', commit: item.sha } }" class="block whitespace-pre-wrap break-words font-medium text-primary hover:underline">{{ item.message || 'Без сообщения' }}</RouterLink>
+              <p class="text-xs text-muted-foreground">{{ item.author }} · {{ date(item.createdAt) }} · <code>{{ short(item.sha) }}</code></p>
             </div>
           </div>
           <div v-else-if="tab === 'pulls'" class="divide-y rounded-md border">

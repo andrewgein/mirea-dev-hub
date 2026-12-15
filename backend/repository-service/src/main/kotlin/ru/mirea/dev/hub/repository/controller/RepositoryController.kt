@@ -74,6 +74,12 @@ class RepositoryController(
         @RequestParam(required = false) ref: String?
     ) = repositoryService.getCommits(id, page, ref)
 
+    @GetMapping("/{id}/commits/{sha}")
+    fun getCommit(@PathVariable id: UUID, @PathVariable sha: String) = repositoryService.getCommit(id, sha)
+
+    @GetMapping("/{id}/commits/{sha}/diff")
+    fun getCommitDiff(@PathVariable id: UUID, @PathVariable sha: String) = repositoryService.getCommitDiff(id, sha)
+
     @GetMapping("/{id}/issues")
     fun getIssues(
         @PathVariable id: UUID,

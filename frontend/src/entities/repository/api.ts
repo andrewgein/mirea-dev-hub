@@ -1,6 +1,6 @@
 import { api } from '@/shared/api/client'
 import type {
-  Repository, CreateRepositoryRequest, GitCredentials, Branch, Commit, Issue,
+  Repository, CreateRepositoryRequest, GitCredentials, Branch, Commit, CommitDetail, CommitDiff, Issue,
   PullRequest, PullRequestSummary, CreatePullRequestRequest, MergePullRequestRequest,
   RepositoryBrowserInfo, RepositoryEntry, RepositoryFile,
 } from './types'
@@ -30,6 +30,12 @@ export const repositoryApi = {
     const query = new URLSearchParams({ page: String(page) })
     if (ref) query.set('ref', ref)
     return api<Commit[]>(`${path(id)}/commits?${query}`)
+  },
+  getCommit(id: string, sha: string) {
+    return api<CommitDetail>(`${path(id)}/commits/${encodeURIComponent(sha)}`)
+  },
+  getCommitDiff(id: string, sha: string) {
+    return api<CommitDiff>(`${path(id)}/commits/${encodeURIComponent(sha)}/diff`)
   },
   getIssues(id: string, page = 1) { return api<Issue[]>(`${path(id)}/issues?page=${page}`) },
   getPullRequests(id: string, page = 1) { return api<PullRequestSummary[]>(`${path(id)}/pulls?page=${page}`) },
