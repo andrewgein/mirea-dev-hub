@@ -55,22 +55,24 @@ function navigationTarget(tab: ProjectTab) {
     <div v-if="isLoading" class="space-y-4"><Skeleton class="h-5 w-48" /><Skeleton class="h-24 w-full" /><Skeleton class="h-12 w-full" /></div>
     <Alert v-else-if="error" variant="destructive"><AlertTitle>Не удалось загрузить проект</AlertTitle><AlertDescription>{{ error.message }}</AlertDescription></Alert>
     <template v-else-if="project">
-      <nav class="flex min-w-0 items-center gap-5 overflow-x-auto border-b border-border text-sm" aria-label="Разделы проекта">
-        <RouterLink
-          v-for="tab in visibleTabs"
-          :key="navigationValue(tab)"
-          :to="navigationTarget(tab)"
-          class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap border-b-2 px-1 pb-3 pt-1 font-medium transition-colors"
-          :class="activeNavigation === navigationValue(tab) ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'"
-          :aria-current="activeNavigation === navigationValue(tab) ? 'page' : undefined"
-        >
-          <component :is="tab.icon" class="mr-2 size-4" />
-          {{ !tab.suffix && !('gitTab' in tab) && !hasPermission('READ_REPOSITORY') ? 'Обзор' : tab.label }}
-        </RouterLink>
-      </nav>
-      <div class="space-y-1">
-        <h1 class="text-2xl font-semibold tracking-tight">{{ project.name }}</h1>
-        <p v-if="project.description" class="max-w-3xl whitespace-pre-wrap text-sm text-muted-foreground">{{ project.description }}</p>
+      <div data-project-toolbar="compact" class="flex min-w-0 items-stretch gap-3 border-b border-border sm:gap-4">
+        <div class="flex w-[clamp(7.5rem,24%,15rem)] shrink-0 flex-col justify-center pr-3 sm:pr-4">
+          <h1 class="truncate text-sm font-semibold leading-4" :title="project.name">{{ project.name }}</h1>
+          <p v-if="project.description" class="truncate text-xs leading-4 text-muted-foreground" :title="project.description">{{ project.description }}</p>
+        </div>
+        <nav class="flex min-w-0 flex-1 items-center gap-3 overflow-x-auto text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-4" aria-label="Разделы проекта">
+          <RouterLink
+            v-for="tab in visibleTabs"
+            :key="navigationValue(tab)"
+            :to="navigationTarget(tab)"
+            class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap border-b-2 px-1 pb-3 pt-1 font-medium transition-colors"
+            :class="activeNavigation === navigationValue(tab) ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'"
+            :aria-current="activeNavigation === navigationValue(tab) ? 'page' : undefined"
+          >
+            <component :is="tab.icon" class="size-4 shrink-0" />
+            {{ !tab.suffix && !('gitTab' in tab) && !hasPermission('READ_REPOSITORY') ? 'Обзор' : tab.label }}
+          </RouterLink>
+        </nav>
       </div>
       <TransferProjectLink :project="project" />
       <RouterView :key="id" />
