@@ -4,7 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import { Plus, Search } from 'lucide-vue-next'
 import { projectApi } from '@/entities/project/api'
-import { projectTypes, projectStatuses, typeLabels, statusLabels, visibilityLabels, type ProjectType, type ProjectStatus, type ProjectVisibility, type PersonalProjectScope } from '@/entities/project/types'
+import { projectTypes, projectStatuses, typeLabels, statusLabels, visibilityLabels, type ProjectType, type ProjectStatus, type ProjectVisibility } from '@/entities/project/types'
 import { implementationStatusLabels, type ImplementationStatus } from '@/entities/implementation/types'
 import { useRoles } from '@/entities/session/roles'
 import { searchApi } from '@/entities/search/api'
@@ -22,14 +22,6 @@ const globalSearch = computed(() => Boolean(route.meta.globalSearch))
 const { data: session, isPending: sessionPending, error: sessionError, refetch: refetchSession,
   canCreateProject, canSeeProjectRegistry: canSeeAllProjects } = useRoles()
 const personalView = computed(() => !globalSearch.value && (mine.value || Boolean(session.value && !canSeeAllProjects.value)))
-const personalTabs = [
-  { id: 'PERSONAL', label: 'Все' },
-  { id: 'OWNED', label: 'Собственные' },
-  { id: 'MEMBER', label: 'Участвую' },
-] as const
-const personalScope = computed<PersonalProjectScope>(() =>
-  route.query.scope === 'OWNED' || route.query.scope === 'MEMBER' ? route.query.scope : 'PERSONAL',
-)
 const search = ref('')
 const query = ref('')
 const typeFilter = ref<ProjectType | ''>('')
@@ -48,9 +40,10 @@ watch(search, value => {
 })
 onScopeDispose(() => clearTimeout(timer))
 
-// Personal lists without filters come from PostgreSQL, even before indexing.
-const directPersonal = computed(() => personalView.value && !search.value.trim() && !query.value && !typeFilter.value && !statusFilter.value && !implementationFilter.value && sort.value === 'RELEVANCE')
-watch([mine, globalSearch, personalView, personalScope, query, typeFilter, statusFilter, implementationFilter, sort, directPersonal, () => session.value?.id], () => {
+// Personal workspace always uses the existing participating API.
+// The registry and global search continue to use OpenSearch.
+watch([mine, globalSearch], () => reset(), { flush: 'sync' })
+watch([personalView, query, typeFilter, statusFilter, implementationFilter, sort, () => session.value?.id], () => {
   page.value = 0
   offsets.value = [0]
 }, { flush: 'sync' })
@@ -60,8 +53,6 @@ const params = computed<SearchParams>(() => ({
   type: typeFilter.value || undefined,
   status: statusFilter.value || undefined,
   implementationStatus: implementationFilter.value || undefined,
-  scope: personalView.value ? personalScope.value : undefined,
-  ownerId: personalView.value && personalScope.value === 'OWNED' ? session.value?.id : undefined,
   sort: sort.value,
   offset: offset.value,
   limit: size,
@@ -69,31 +60,30 @@ const params = computed<SearchParams>(() => ({
 const searchQuery = useQuery({
   queryKey: computed(() => ['projects', 'search', session.value?.id, params.value]),
   queryFn: () => searchApi.searchProjects(params.value),
-  enabled: computed(() => !directPersonal.value && !sessionPending.value && (!personalView.value || Boolean(session.value?.id)) && search.value.trim().slice(0, 255) === query.value),
+  enabled: computed(() => !personalView.value && !sessionPending.value && !sessionError.value && Boolean(session.value?.id) && search.value.trim().slice(0, 255) === query.value),
   staleTime: 0,
-  refetchInterval: computed(() => personalView.value ? 15000 : false),
 })
 const personalQuery = useQuery({
-  queryKey: computed(() => ['projects', '/projects/participating', { userId: session.value?.id, scope: personalScope.value, page: page.value, size }]),
-  queryFn: () => projectApi.getParticipating(personalScope.value, { page: page.value, size }),
-  enabled: computed(() => directPersonal.value && Boolean(session.value?.id)),
+  queryKey: computed(() => ['projects', '/projects/participating', { userId: session.value?.id, scope: 'PERSONAL', page: page.value, size }]),
+  queryFn: () => projectApi.getParticipating('PERSONAL', { page: page.value, size }),
+  enabled: computed(() => personalView.value && !sessionPending.value && !sessionError.value && Boolean(session.value?.id)),
   refetchInterval: 15000,
 })
-const projects = computed(() => directPersonal.value ? personalQuery.data.value?.content ?? [] : searchQuery.data.value?.projects ?? [])
+const projects = computed(() => personalView.value ? personalQuery.data.value?.content ?? [] : searchQuery.data.value?.projects ?? [])
 const waitingForInput = computed(() => search.value.trim().slice(0, 255) !== query.value)
-const isLoading = computed(() => directPersonal.value ? sessionPending.value || personalQuery.isPending.value : waitingForInput.value || sessionPending.value || searchQuery.isPending.value)
-const error = computed(() => directPersonal.value ? personalQuery.error.value : (mine.value ? sessionError.value : null) ?? searchQuery.error.value)
-const fetching = computed(() => directPersonal.value ? personalQuery.isFetching.value : searchQuery.isFetching.value)
+const isLoading = computed(() => sessionPending.value || (personalView.value ? personalQuery.isPending.value : waitingForInput.value || searchQuery.isPending.value))
+const error = computed(() => sessionError.value ?? (personalView.value ? personalQuery.error.value : searchQuery.error.value))
+const fetching = computed(() => personalView.value ? personalQuery.isFetching.value : searchQuery.isFetching.value)
 const totalPages = computed(() => personalQuery.data.value?.page.totalPages ?? 0)
 const nextOffset = computed(() => searchQuery.data.value?.nextOffset ?? null)
-const capped = computed(() => !directPersonal.value && Boolean(searchQuery.data.value?.hasNext) && nextOffset.value !== null && nextOffset.value > 999)
-const hasNext = computed(() => directPersonal.value ? page.value + 1 < totalPages.value : Boolean(searchQuery.data.value?.hasNext) && nextOffset.value !== null && nextOffset.value <= 999 && nextOffset.value > offset.value)
+const capped = computed(() => !personalView.value && Boolean(searchQuery.data.value?.hasNext) && nextOffset.value !== null && nextOffset.value > 999)
+const hasNext = computed(() => personalView.value ? page.value + 1 < totalPages.value : Boolean(searchQuery.data.value?.hasNext) && nextOffset.value !== null && nextOffset.value <= 999 && nextOffset.value > offset.value)
 watch(() => personalQuery.data.value, result => {
-  if (directPersonal.value && result && page.value >= result.page.totalPages && page.value > 0) page.value = Math.max(0, result.page.totalPages - 1)
+  if (personalView.value && result && page.value >= result.page.totalPages && page.value > 0) page.value = Math.max(0, result.page.totalPages - 1)
 })
 function nextPage() {
   if (!hasNext.value || fetching.value || isLoading.value) return
-  if (!directPersonal.value) {
+  if (!personalView.value) {
     if (nextOffset.value === null) return
     offsets.value = [...offsets.value.slice(0, page.value + 1), nextOffset.value]
   }
@@ -106,8 +96,8 @@ function reset() {
   page.value = 0; offsets.value = [0]
 }
 function retry() {
-  if (directPersonal.value) void personalQuery.refetch()
-  else if (mine.value && !session.value?.id) void refetchSession()
+  if (sessionError.value || !session.value?.id) void refetchSession()
+  else if (personalView.value) void personalQuery.refetch()
   else void searchQuery.refetch()
 }
 function visibilityLabel(value: string) { return visibilityLabels[value as ProjectVisibility] ?? value }
@@ -122,16 +112,7 @@ function implementationLabel(project: (typeof projects.value)[number]) {
       <div class="space-y-2"><h1 class="text-2xl font-semibold tracking-tight">{{ globalSearch ? 'Поиск проектов' : personalView ? 'Мои проекты' : 'Реестр проектов' }}</h1></div>
       <Button v-if="!globalSearch && canCreateProject" as-child class="gap-2"><RouterLink to="/projects/new"><Plus class="size-4" /> Новый проект</RouterLink></Button>
     </div>
-    <nav v-if="personalView" aria-label="Мои проекты" class="flex gap-5 overflow-x-auto border-b border-border">
-      <RouterLink v-for="item in personalTabs" :key="item.id"
-        :to="{ path: route.path, query: { ...route.query, scope: item.id === 'PERSONAL' ? undefined : item.id } }"
-        :aria-current="personalScope === item.id ? 'page' : undefined"
-        class="shrink-0 border-b-2 px-1 pb-2 text-sm font-medium transition-colors hover:text-foreground"
-        :class="personalScope === item.id ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground'">
-        {{ item.label }}
-      </RouterLink>
-    </nav>
-    <Card><CardContent class="space-y-4 pt-5">
+    <Card v-if="!personalView"><CardContent class="space-y-4 pt-5">
       <div class="relative"><Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input v-model="search" maxlength="255" class="pl-9" aria-label="Поиск проектов" placeholder="Название или описание проекта" /></div>
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <select v-model="typeFilter" aria-label="Тип проекта" class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="">Все типы</option><option v-for="item in projectTypes" :key="item" :value="item">{{ typeLabels[item] }}</option></select>
@@ -158,10 +139,6 @@ function implementationLabel(project: (typeof projects.value)[number]) {
         </div>
         <p v-if="project.description" class="mt-1 whitespace-pre-line break-words text-sm text-muted-foreground">{{ project.description }}</p>
         <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          <template v-if="personalView && personalScope === 'PERSONAL'">
-            <span>{{ project.ownerId === session?.id ? 'Владелец' : 'Участник' }}</span>
-            <span aria-hidden="true">·</span>
-          </template>
           <span>{{ typeLabels[project.type] }}</span>
           <span aria-hidden="true">·</span>
           <span>{{ visibilityLabel(project.visibility) }}</span>
@@ -172,9 +149,9 @@ function implementationLabel(project: (typeof projects.value)[number]) {
         </div>
       </li>
     </ul>
-    <p v-else class="py-8 text-sm text-muted-foreground">{{ directPersonal && personalScope === 'MEMBER' ? 'Вы пока не участвуете в чужих проектах.' : directPersonal && personalScope === 'OWNED' ? 'У вас пока нет собственных проектов.' : 'Проекты не найдены.' }}</p>
+    <p v-else class="py-8 text-sm text-muted-foreground">{{ personalView ? 'У вас пока нет проектов.' : 'Проекты не найдены.' }}</p>
     <div v-if="!error && !isLoading && (page > 0 || hasNext)" class="flex flex-wrap items-center justify-end gap-3 text-sm">
-      <div class="flex items-center gap-3"><Button variant="outline" size="sm" :disabled="page === 0 || fetching" @click="previousPage">Назад</Button><span>{{ page + 1 }}<template v-if="directPersonal && totalPages"> / {{ totalPages }}</template></span><Button variant="outline" size="sm" :disabled="!hasNext || fetching" @click="nextPage">Далее</Button></div>
+      <div class="flex items-center gap-3"><Button variant="outline" size="sm" :disabled="page === 0 || fetching" @click="previousPage">Назад</Button><span>{{ page + 1 }}<template v-if="personalView && totalPages"> / {{ totalPages }}</template></span><Button variant="outline" size="sm" :disabled="!hasNext || fetching" @click="nextPage">Далее</Button></div>
     </div>
     <p v-if="capped" class="text-sm text-muted-foreground">Достигнут лимит поиска. Уточните запрос или фильтры.</p>
   </section>
