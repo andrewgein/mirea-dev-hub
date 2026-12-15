@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import TransferProjectLink from './TransferProjectLink.vue'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { ClipboardCheck, Code, GitBranch, GitCommitHorizontal, GitPullRequest, Settings2, UsersRound } from 'lucide-vue-next'
 import { useProject } from '@/entities/project/project'
@@ -12,6 +12,16 @@ const route = useRoute()
 const id = computed(() => String(route.params.id))
 const { data: project, isLoading, error } = useProject(id)
 const { hasPermission } = usePermissions(id)
+const descriptionExpanded = ref(false)
+const descriptionPreview = 'Веб-платформа для поиска свободных аудиторий и'
+const descriptionCanExpand = computed(() => (project.value?.description.length ?? 0) > descriptionPreview.length)
+const displayedDescription = computed(() => {
+  const description = project.value?.description ?? ''
+  return descriptionCanExpand.value && !descriptionExpanded.value
+    ? description.slice(0, descriptionPreview.length)
+    : description
+})
+watch(id, () => { descriptionExpanded.value = false })
 const tabs = [
   { label: 'Код', suffix: '', icon: Code },
   { label: 'Ветки', suffix: '', gitTab: 'branches', icon: GitBranch },
@@ -54,25 +64,47 @@ function navigationTarget(tab: ProjectTab) {
     <div v-if="isLoading" class="space-y-4"><Skeleton class="h-5 w-48" /><Skeleton class="h-24 w-full" /><Skeleton class="h-12 w-full" /></div>
     <Alert v-else-if="error" variant="destructive"><AlertTitle>Не удалось загрузить проект</AlertTitle><AlertDescription>{{ error.message }}</AlertDescription></Alert>
     <template v-else-if="project">
-      <div data-project-toolbar="compact" class="flex min-w-0 items-stretch gap-3 border-b border-border sm:gap-4">
-        <div class="flex w-[clamp(7.5rem,24%,15rem)] shrink-0 flex-col justify-center pr-3 sm:pr-4">
-          <h1 class="truncate text-xl font-semibold leading-6" :title="project.name">{{ project.name }}</h1>
-          <p v-if="project.description" class="truncate text-xs leading-4 text-muted-foreground" :title="project.description">{{ project.description }}</p>
+      <header class="min-w-0 space-y-4 sm:space-y-5 xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] xl:items-center xl:gap-4 xl:space-y-0">
+        <div class="min-w-0 space-y-1.5 xl:col-start-1 xl:row-start-1 xl:max-w-56">
+          <h1 class="break-words text-lg font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-xl" :title="project.name">
+            {{ project.name }}
+          </h1>
+          <div v-if="project.description" class="max-w-3xl space-y-1">
+            <p
+              id="project-description"
+              class="whitespace-pre-line break-words text-sm leading-6 text-muted-foreground sm:text-base"
+              :title="project.description"
+            >
+              {{ displayedDescription }}
+            </p>
+            <button
+              v-if="descriptionCanExpand"
+              type="button"
+              class="text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-controls="project-description"
+              :aria-expanded="descriptionExpanded"
+              @click="descriptionExpanded = !descriptionExpanded"
+            >
+              {{ descriptionExpanded ? 'Свернуть' : 'Показать больше' }}
+            </button>
+          </div>
         </div>
-        <nav class="flex min-w-0 flex-1 items-center gap-3 overflow-x-auto text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-4" aria-label="Разделы проекта">
-          <RouterLink
-            v-for="tab in visibleTabs"
-            :key="navigationValue(tab)"
-            :to="navigationTarget(tab)"
-            class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap border-b-2 px-1 pb-3 pt-1 font-medium transition-colors"
-            :class="activeNavigation === navigationValue(tab) ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'"
-            :aria-current="activeNavigation === navigationValue(tab) ? 'page' : undefined"
-          >
-            <component :is="tab.icon" class="size-4 shrink-0" />
-            {{ !tab.suffix && !('gitTab' in tab) && !hasPermission('READ_REPOSITORY') ? 'Обзор' : tab.label }}
-          </RouterLink>
-        </nav>
-      </div>
+        <div class="-mx-4 min-w-0 touch-pan-x overscroll-x-contain overflow-x-auto border-b border-border [scrollbar-width:none] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden sm:mx-0 xl:col-start-2 xl:row-start-1 xl:mx-0">
+          <nav class="flex w-max min-w-full items-center justify-center gap-1 px-4 text-sm sm:px-0" aria-label="Разделы проекта">
+            <RouterLink
+              v-for="tab in visibleTabs"
+              :key="navigationValue(tab)"
+              :to="navigationTarget(tab)"
+              class="inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              :class="activeNavigation === navigationValue(tab) ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'"
+              :aria-current="activeNavigation === navigationValue(tab) ? 'page' : undefined"
+            >
+              <component :is="tab.icon" class="size-4 shrink-0" aria-hidden="true" />
+              {{ !tab.suffix && !('gitTab' in tab) && !hasPermission('READ_REPOSITORY') ? 'Обзор' : tab.label }}
+            </RouterLink>
+          </nav>
+        </div>
+      </header>
       <TransferProjectLink :project="project" />
       <RouterView :key="id" />
     </template>
