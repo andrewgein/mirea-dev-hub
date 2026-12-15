@@ -57,7 +57,7 @@ function navigationTarget(tab: ProjectTab) {
     <template v-else-if="project">
       <div data-project-toolbar="compact" class="flex min-w-0 items-stretch gap-3 border-b border-border sm:gap-4">
         <div class="flex w-[clamp(7.5rem,24%,15rem)] shrink-0 flex-col justify-center pr-3 sm:pr-4">
-          <h1 class="truncate text-sm font-semibold leading-4" :title="project.name">{{ project.name }}</h1>
+          <h1 class="truncate text-xl font-semibold leading-6" :title="project.name">{{ project.name }}</h1>
           <p v-if="project.description" class="truncate text-xs leading-4 text-muted-foreground" :title="project.description">{{ project.description }}</p>
         </div>
         <nav class="flex min-w-0 flex-1 items-center gap-3 overflow-x-auto text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-4" aria-label="Разделы проекта">
