@@ -1,5 +1,5 @@
 import { api } from '@/shared/api/client'
-import type { Account, RegisterRequest, UpdateRolesRequest } from './types'
+import type { Account, AccountPage, RegisterRequest, UpdateRolesRequest } from './types'
 
 export const accountApi = {
   getMe(redirectOnUnauthorized = true) {
@@ -11,6 +11,11 @@ export const accountApi = {
       method: 'POST',
       body: JSON.stringify(request),
     })
+  },
+
+  getAll(q = '', page = 0, size = 20) {
+    const params = new URLSearchParams({ q, page: String(page), size: String(size) })
+    return api<AccountPage>(`/auth/admin/accounts?${params}`, { cache: 'no-store' })
   },
 
   getById(id: string) {

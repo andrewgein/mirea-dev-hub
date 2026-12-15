@@ -2,6 +2,8 @@ package ru.mirea.dev.hub.auth.service
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.Pageable
 import org.springframework.http.HttpStatus
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
@@ -77,6 +79,13 @@ class AccountService(
         )
 
         return savedAccount
+    }
+
+    @Transactional(readOnly = true)
+    fun findAccounts(query: String, pageable: Pageable): Page<Account> {
+        val q = query.trim()
+        return if (q.isEmpty()) accountRepository.findAll(pageable)
+        else accountRepository.findByUsernameContainingIgnoreCaseOrEmailContainingIgnoreCase(q, q, pageable)
     }
 
     @Transactional(readOnly = true)

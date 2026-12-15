@@ -17,6 +17,11 @@ export interface Account {
   createdAt: string
 }
 
+export interface AccountPage {
+  content: Account[]
+  page: { number: number; size: number; totalElements: number; totalPages: number }
+}
+
 export interface RegisterRequest {
   username: string
   email: string
