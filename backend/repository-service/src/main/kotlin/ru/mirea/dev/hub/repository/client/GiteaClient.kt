@@ -151,7 +151,13 @@ class GiteaClient(
     fun getCommit(owner: String, repository: String, sha: String, includeFiles: Boolean = false): JsonNode =
         requireNotNull(
             giteaRestClient.get()
-                .uri("/repos/{owner}/{repo}/git/commits/{sha}?stat=false&verification=false&files={files}", owner, repository, sha, includeFiles)
+                .uri(
+                    "/repos/{owner}/{repo}/git/commits/{sha}?stat=false&verification=false&files={files}",
+                    owner,
+                    repository,
+                    sha,
+                    includeFiles
+                )
                 .header(HttpHeaders.AUTHORIZATION, authorization)
                 .header("Sudo", owner)
                 .retrieve()
@@ -189,7 +195,13 @@ class GiteaClient(
         if (ref == null) return getRepositoryData(owner, repository, "/commits?page={page}&limit=20", page)
         return requireNotNull(
             giteaRestClient.get()
-                .uri("/repos/{owner}/{repo}/commits?page={page}&limit=20&sha={ref}&stat=false&verification=false&files=false", owner, repository, page, ref)
+                .uri(
+                    "/repos/{owner}/{repo}/commits?page={page}&limit=20&sha={ref}&stat=false&verification=false&files=false",
+                    owner,
+                    repository,
+                    page,
+                    ref
+                )
                 .header(HttpHeaders.AUTHORIZATION, authorization)
                 .header("Sudo", owner)
                 .retrieve()
@@ -236,14 +248,13 @@ class GiteaClient(
     }
 
     fun getPullRequestDiff(owner: String, repository: String, number: Long): String {
-        return requireNotNull(
-            giteaRestClient.get()
-                .uri("/repos/{owner}/{repo}/pulls/{index}.diff", owner, repository, number)
-                .header(HttpHeaders.AUTHORIZATION, authorization)
-                .header("Sudo", owner)
-                .retrieve()
-                .body(String::class.java)
-        )
+        return giteaRestClient.get()
+            .uri("/repos/{owner}/{repo}/pulls/{index}.diff", owner, repository, number)
+            .header(HttpHeaders.AUTHORIZATION, authorization)
+            .header("Sudo", owner)
+            .retrieve()
+            .body(String::class.java)
+            .orEmpty()
     }
 
     fun createIssue(owner: String, repository: String, title: String, body: String): JsonNode {
