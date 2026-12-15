@@ -1,6 +1,6 @@
 import { api } from '@/shared/api/client'
 import type {
-  Assessment, CreateAssessmentRequest, CreateRequirementRequest, Requirement,
+  Assessment, CreateAssessmentRequest, CreateRequirementRequest, Requirement, RequirementProgress,
   RequirementAction, RequirementDecisionRequest, ReviewPage, SubmitRequirementRequest, SubmittedPullRequest,
 } from './types'
 
@@ -11,6 +11,9 @@ const pagination = (page: number, size: number) => `?page=${page}&size=${size}`
 export const reviewApi = {
   getRequirements(projectId: string, page = 0, size = 20) {
     return api<ReviewPage<Requirement>>(`${path(projectId)}/requirements${pagination(page, size)}`)
+  },
+  getRequirementProgress(projectId: string) {
+    return api<RequirementProgress>(`${path(projectId)}/requirements/progress`)
   },
   getRequirement(projectId: string, id: string) {
     return api<Requirement>(requirementPath(projectId, id))

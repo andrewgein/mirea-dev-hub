@@ -2,6 +2,8 @@ export type RequirementStatus = 'OPEN' | 'SUBMITTED' | 'ACCEPTED' | 'WAIVED'
 export type RequirementDecision = 'ACCEPT' | 'RETURN' | 'WAIVE'
 export type ReviewRecommendation = 'CHANGES_REQUIRED' | 'RECOMMEND_PILOT' | 'REJECT'
 
+export interface RequirementProgress { completed: number; total: number; pending: number }
+
 export interface Requirement {
   id: string
   projectId: string

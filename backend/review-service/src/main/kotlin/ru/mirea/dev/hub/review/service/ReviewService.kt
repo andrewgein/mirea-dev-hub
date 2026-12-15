@@ -36,6 +36,16 @@ class ReviewService(
     }
 
     @Transactional(readOnly = true)
+    fun requirementProgress(projectId: UUID, actor: ReviewActor): Map<String, Long> {
+        requireReadAccess(projectId, actor)
+        val completed = requirementRepository.countByProjectIdAndMandatoryTrueAndStatusIn(
+            projectId, setOf(RequirementStatus.ACCEPTED)
+        )
+        val pending = countBlockingRequirements(projectId)
+        return mapOf("completed" to completed, "total" to completed + pending, "pending" to pending)
+    }
+
+    @Transactional(readOnly = true)
     fun findRequirement(projectId: UUID, requirementId: UUID, actor: ReviewActor): ReviewRequirement {
         requireReadAccess(projectId, actor)
         return getRequirement(projectId, requirementId)

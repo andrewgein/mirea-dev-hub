@@ -34,13 +34,12 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'implementation',
         component: () => import('../pages/projects/ProjectImplementationPage.vue'),
-        children: [
-          { path: '', component: () => import('../pages/projects/RequirementsPage.vue'), meta: { projectSection: 'review' } },
-          { path: 'requirements', component: () => import('../pages/projects/RequirementsPage.vue'), meta: { projectSection: 'review' } },
-          { path: 'assessments', component: () => import('../pages/projects/AssessmentsPage.vue'), meta: { projectSection: 'review' } },
-          { path: 'history', component: () => import('../pages/projects/ImplementationPage.vue'), meta: { projectSection: 'stage' } },
-        ],
+        meta: { projectSection: 'stage' },
       },
+      ...['requirements', 'assessments', 'history'].map<RouteRecordRaw>(section => ({
+        path: `implementation/${section}`,
+        redirect: to => ({ path: `/projects/${encodeURIComponent(String(to.params.id))}/implementation`, query: to.query }),
+      })),
       { path: 'members', component: () => import('../pages/projects/MembersPage.vue'), meta: { projectSection: 'members' } },
       { path: 'settings', component: () => import('../pages/projects/ProjectSettingsPage.vue'), meta: { projectSection: 'settings' } },
     ],

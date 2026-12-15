@@ -10,7 +10,18 @@ import java.util.UUID
 
 interface RequirementRepository : JpaRepository<ReviewRequirement, UUID> {
 
-    fun findAllByProjectIdOrderByCreatedAtDesc(projectId: UUID, pageable: Pageable): Page<ReviewRequirement>
+    @Query(
+        value = """
+            SELECT r FROM ReviewRequirement r WHERE r.projectId = :projectId
+            ORDER BY CASE WHEN r.status = ru.mirea.dev.hub.model.RequirementStatus.SUBMITTED THEN 0 ELSE 1 END,
+                     r.createdAt DESC, r.id DESC
+        """,
+        countQuery = "SELECT count(r) FROM ReviewRequirement r WHERE r.projectId = :projectId"
+    )
+    fun findAllByProjectIdOrderByCreatedAtDesc(
+        @org.springframework.data.repository.query.Param("projectId") projectId: UUID,
+        pageable: Pageable
+    ): Page<ReviewRequirement>
 
     fun findByIdAndProjectId(id: UUID, projectId: UUID): ReviewRequirement?
 

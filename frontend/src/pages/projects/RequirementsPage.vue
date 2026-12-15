@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import ReviewDialog from './ReviewDialog.vue'
 import CommitPicker from './CommitPicker.vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useRoles } from '@/entities/session/roles'
@@ -27,12 +28,17 @@ const canRead = computed(() => canReadReview(hasPermission, reviewer.value))
 const canReview = computed(() => canRead.value && reviewer.value)
 const canWrite = computed(() => canRead.value && hasPermission('WRITE_REPOSITORY'))
 const page = ref(0)
-const selectedId = ref('')
+const selectedId = computed(() => typeof route.query.requirement === 'string' ? route.query.requirement : '')
 const historyPage = ref(0)
 const { data: requirements, isFetching: listLoading, error: listError, refetch: reloadList } = useQuery({
   queryKey: computed(() => ['requirements', projectId.value, page.value]),
   queryFn: () => reviewApi.getRequirements(projectId.value, page.value),
-  enabled: canRead, retry: false, refetchInterval: 10000,
+  enabled: computed(() => canRead.value && !selectedId.value), retry: false, refetchInterval: 10000,
+})
+const { data: progress, error: progressError } = useQuery({
+  queryKey: computed(() => ['requirement-progress', projectId.value]),
+  queryFn: () => reviewApi.getRequirementProgress(projectId.value),
+  enabled: computed(() => canRead.value && !selectedId.value), retry: false, refetchInterval: 10000,
 })
 const { data: selected, isFetching: detailLoading, error: detailError, refetch: reloadDetail } = useQuery({
   queryKey: computed(() => ['requirement', projectId.value, selectedId.value]),
@@ -87,7 +93,7 @@ const canDecide = computed(() => !!decision.value && decisions.value.includes(de
 const actionLabels: Record<string, string> = { CREATED: 'Создано', SUBMITTED: 'Отправлено на проверку', ACCEPT: 'Принято', RETURN: 'Возвращено', WAIVE: 'Снято', WITHDRAWN: 'Отозвано с проверки' }
 function date(value: string) { return new Date(value).toLocaleString('ru-RU') }
 function resetCreate() { Object.assign(form, { repositoryId: '', title: '', description: '', mandatory: true }); showCreate.value = false }
-watch(projectId, () => { page.value = 0; selectedId.value = ''; resetCreate(); error.value = ''; success.value = '' })
+watch(projectId, () => { page.value = 0; resetCreate(); error.value = ''; success.value = '' })
 watch(selectedId, () => { editingSubmission.value = false; editVersion.value = null; historyExpanded.value = false; historyPage.value = 0; submissionComment.value = ''; submissionCommit.value = null; decision.value = ''; comment.value = ''; error.value = ''; success.value = '' }, { flush: 'sync' })
 watch(decisions, options => { if (decision.value && !options.includes(decision.value)) decision.value = '' })
 
@@ -95,6 +101,7 @@ async function refresh(pid: string, requirement?: Requirement) {
   if (requirement) cache.setQueryData(['requirement', pid, requirement.id], requirement)
   await Promise.all([
     cache.invalidateQueries({ queryKey: ['requirements', pid] }),
+    cache.invalidateQueries({ queryKey: ['requirement-progress', pid] }),
     cache.invalidateQueries({ queryKey: ['requirement', pid] }),
     cache.invalidateQueries({ queryKey: ['requirement-history', pid] }),
     cache.invalidateQueries({ queryKey: ['requirement-pull', pid] }),
@@ -106,7 +113,7 @@ async function create() {
   saving.value = true; error.value = ''; success.value = ''
   try {
     const result = await reviewApi.createRequirement(pid, { repositoryId: selectedRepositoryId.value, title: form.title.trim(), description: form.description.trim(), mandatory: form.mandatory })
-    if (pid === projectId.value) { resetCreate(); page.value = 0; selectedId.value = result.id; success.value = 'Требование создано.' }
+    if (pid === projectId.value) { resetCreate(); page.value = 0; success.value = 'Требование создано.' }
     await refresh(pid, result)
   } catch (err) { if (pid === projectId.value) error.value = err instanceof Error ? err.message : 'Не удалось создать требование.' }
   finally { saving.value = false }
@@ -182,10 +189,11 @@ async function decide() {
 
 <template>
   <section class="min-w-0 space-y-4">
-    <Card>
+    <Card v-if="!selectedId">
       <CardContent class="space-y-4">
-        <div v-if="canReview" class="flex justify-end">
-          <Button size="sm" variant="outline" :disabled="saving" @click="showCreate = !showCreate">{{ showCreate ? 'Закрыть форму' : 'Добавить требование' }}</Button>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-lg font-semibold">Требования</h2>
+          <Button v-if="canReview" size="sm" variant="outline" :disabled="saving" @click="showCreate = true">Добавить</Button>
         </div>
         <p v-if="sessionPending || permissionsPending" class="text-sm text-muted-foreground">Загрузка прав доступа…</p>
         <Alert v-else-if="sessionError || permissionsError" variant="destructive"><AlertTitle>Не удалось проверить доступ</AlertTitle><AlertDescription>{{ sessionError?.message || permissionsError?.message }}</AlertDescription></Alert>
@@ -193,7 +201,8 @@ async function decide() {
         <template v-else>
           <Alert v-if="error" variant="destructive"><AlertTitle>Ошибка</AlertTitle><AlertDescription>{{ error }}</AlertDescription></Alert>
           <Alert v-if="success"><AlertDescription>{{ success }}</AlertDescription></Alert>
-          <form v-if="showCreate && canReview" class="space-y-3 rounded-lg border p-4" @submit.prevent="create">
+          <ReviewDialog v-model="showCreate" title="Новое требование" :busy="saving">
+          <form v-if="canReview" class="space-y-3" @submit.prevent="create">
             <p v-if="!hasPermission('READ_REPOSITORY')" class="text-sm text-muted-foreground">Нет доступа к репозиторию проекта.</p>
             <Alert v-else-if="repositoriesError" variant="destructive"><AlertDescription>{{ repositoriesError.message }}</AlertDescription></Alert>
             <p v-else-if="repositoriesLoading && !repositories" class="text-sm text-muted-foreground">Загрузка репозиториев…</p>
@@ -208,23 +217,34 @@ async function decide() {
             <Label for="review-title">Название</Label><Input id="review-title" v-model="form.title" required maxlength="255" />
             <Label for="review-description">Описание</Label><Textarea id="review-description" v-model="form.description" required maxlength="10000" rows="4" />
             <label class="flex items-center gap-2 text-sm"><input v-model="form.mandatory" type="checkbox" /> Обязательное требование</label>
+            <Alert v-if="error" variant="destructive"><AlertDescription>{{ error }}</AlertDescription></Alert>
             <Button type="submit" :disabled="saving || !canCreate">Создать</Button>
           </form>
-
+          </ReviewDialog>
+          <div v-if="progress && !progressError && progress.total > 0" class="flex items-center gap-3">
+            <span class="text-lg font-semibold tabular-nums">{{ progress.completed }}/{{ progress.total }}</span>
+            <div class="min-w-0 flex-1 space-y-1">
+              <p class="text-xs text-muted-foreground">Обязательных требований выполнено</p>
+              <div class="h-1.5 overflow-hidden rounded-full bg-muted"><div class="h-full rounded-full bg-primary" :style="{ width: `${100 * progress.completed / progress.total}%` }" /></div>
+            </div>
+          </div>
           <Alert v-if="listError" variant="destructive"><AlertDescription>{{ listError.message }} <Button variant="ghost" size="sm" :disabled="listLoading" @click="reloadList()">Повторить</Button></AlertDescription></Alert>
           <p v-else-if="listLoading && !requirements" class="text-sm text-muted-foreground">Загрузка…</p>
           <p v-else-if="!requirements?.content.length" class="text-sm text-muted-foreground">Требований пока нет.</p>
-          <button v-for="item in requirements?.content ?? []" :key="item.id" type="button" class="block w-full space-y-1 border-b border-border px-2 py-3 text-left hover:bg-muted/50" :class="{ 'bg-muted/50': selectedId === item.id }" :disabled="saving" @click="selectedId = item.id">
+          <RouterLink v-for="item in requirements?.content ?? []" :key="item.id" :to="{ query: { requirement: item.id } }" class="block w-full space-y-1 border-b border-border px-2 py-3 text-left hover:bg-muted/50">
             <div class="flex flex-wrap items-center justify-between gap-2"><span class="break-all font-medium">{{ item.title }}</span><Badge variant="secondary">{{ labels[item.status] }}</Badge></div>
             <p class="text-xs text-muted-foreground">{{ item.mandatory ? 'Обязательное' : 'Необязательное' }}</p>
-          </button>
+          </RouterLink>
           <div v-if="page > 0 || (requirements?.page.totalPages ?? 0) > 1" class="flex items-center justify-between gap-2 text-sm"><Button variant="outline" size="sm" :disabled="page === 0 || listLoading" @click="page--">Назад</Button><span>{{ page + 1 }} / {{ Math.max(1, requirements?.page.totalPages ?? 1) }}</span><Button variant="outline" size="sm" :disabled="!requirements || page + 1 >= requirements.page.totalPages || listLoading" @click="page++">Далее</Button></div>
         </template>
       </CardContent>
     </Card>
+    <RouterLink v-if="selectedId" :to="{ query: {} }" class="inline-block text-sm text-primary hover:underline">← К рассмотрению проекта</RouterLink>
     <Card v-if="selectedId && canRead">
       <CardHeader><div class="flex items-center justify-between gap-2"><CardTitle class="break-all">{{ selected?.title ?? 'Требование' }}</CardTitle><Button v-if="detailError" variant="ghost" size="sm" :disabled="detailLoading" @click="reloadDetail()">Повторить</Button></div></CardHeader>
       <CardContent class="space-y-4">
+        <Alert v-if="error" variant="destructive"><AlertDescription>{{ error }}</AlertDescription></Alert>
+        <Alert v-if="success"><AlertDescription>{{ success }}</AlertDescription></Alert>
         <Alert v-if="detailError" variant="destructive"><AlertDescription>{{ detailError.message }}</AlertDescription></Alert>
         <p v-else-if="!selected" class="text-sm text-muted-foreground">Загрузка…</p>
         <template v-else>

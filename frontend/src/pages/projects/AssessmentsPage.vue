@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import ProfileDisplayName from '@/entities/profile/ProfileDisplayName.vue'
+import ReviewDialog from './ReviewDialog.vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useRoles } from '@/entities/session/roles'
 import { usePermissions } from '@/entities/access/access'
@@ -28,6 +29,7 @@ const { data: assessments, isFetching: loading, error: loadError, refetch } = us
   queryFn: () => reviewApi.getAssessments(projectId.value, page.value),
   enabled: canRead, retry: false, refetchInterval: 10000,
 })
+const showCreate = ref(false)
 const recommendation = ref<ReviewRecommendation | ''>('')
 const comment = ref('')
 const saving = ref(false)
@@ -41,7 +43,7 @@ async function create() {
   saving.value = true; error.value = ''; success.value = ''
   try {
     await reviewApi.createAssessment(pid, { recommendation: recommendation.value, comment: comment.value.trim() })
-    if (pid === projectId.value) { recommendation.value = ''; comment.value = ''; page.value = 0; success.value = 'Заключение опубликовано.' }
+    if (pid === projectId.value) { showCreate.value = false; recommendation.value = ''; comment.value = ''; page.value = 0; success.value = 'Заключение опубликовано.' }
     await cache.invalidateQueries({ queryKey: ['assessments', pid] })
   } catch (err) { if (pid === projectId.value) error.value = err instanceof Error ? err.message : 'Не удалось опубликовать заключение.' }
   finally { saving.value = false }
@@ -52,17 +54,23 @@ async function create() {
   <section class="min-w-0 space-y-4">
     <Card>
       <CardContent class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-lg font-semibold">Заключения</h2>
+          <Button v-if="canCreate" size="sm" variant="outline" :disabled="saving" @click="showCreate = true">Добавить</Button>
+        </div>
         <p v-if="sessionPending || permissionsPending" class="text-sm text-muted-foreground">Загрузка прав доступа…</p>
         <Alert v-else-if="sessionError || permissionsError" variant="destructive"><AlertTitle>Не удалось проверить доступ</AlertTitle><AlertDescription>{{ sessionError?.message || permissionsError?.message }}</AlertDescription></Alert>
         <p v-else-if="!canRead" class="text-sm text-muted-foreground">У вас нет доступа к заключениям проекта.</p>
         <template v-else>
           <Alert v-if="error" variant="destructive"><AlertDescription>{{ error }}</AlertDescription></Alert><Alert v-if="success"><AlertDescription>{{ success }}</AlertDescription></Alert>
-          <form v-if="canCreate" class="space-y-3 rounded-lg border p-4" @submit.prevent="create">
-            <h3 class="font-medium">Новое заключение</h3>
+          <ReviewDialog v-model="showCreate" title="Новое заключение" :busy="saving">
+          <form v-if="canCreate" class="space-y-3" @submit.prevent="create">
             <Label for="assessment-recommendation">Рекомендация</Label><select id="assessment-recommendation" v-model="recommendation" required class="h-9 w-full rounded-md border bg-background px-2 text-sm"><option value="" disabled>Выберите рекомендацию</option><option v-for="item in recommendations" :key="item" :value="item">{{ labels[item] }}</option></select>
             <Label for="assessment-comment">Комментарий</Label><Textarea id="assessment-comment" v-model="comment" required maxlength="10000" rows="5" /><p class="text-xs text-muted-foreground">{{ comment.length }} / 10000</p>
+            <Alert v-if="error" variant="destructive"><AlertDescription>{{ error }}</AlertDescription></Alert>
             <Button type="submit" :disabled="saving || !valid">Опубликовать</Button>
           </form>
+          </ReviewDialog>
 
           <Alert v-if="loadError" variant="destructive"><AlertDescription>{{ loadError.message }} <Button size="sm" variant="ghost" :disabled="loading" @click="refetch()">Повторить</Button></AlertDescription></Alert><p v-else-if="loading && !assessments" class="text-sm text-muted-foreground">Загрузка…</p><p v-else-if="!assessments?.content.length" class="text-sm text-muted-foreground">Заключений пока нет.</p>
           <article v-for="item in assessments?.content ?? []" :key="item.id" class="space-y-2 border-b border-border py-3"><Badge variant="secondary">{{ labels[item.recommendation] }}</Badge><p class="whitespace-pre-wrap break-words text-sm">{{ item.comment }}</p><p class="text-xs text-muted-foreground">{{ new Date(item.createdAt).toLocaleString('ru-RU') }}</p><p class="break-all text-xs text-muted-foreground">Эксперт: <ProfileDisplayName :user-id="item.expertId" /></p></article>

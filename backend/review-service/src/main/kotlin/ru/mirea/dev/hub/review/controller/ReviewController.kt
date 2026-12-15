@@ -33,6 +33,12 @@ class ReviewController(
         )
     }
 
+    @GetMapping("/requirements/progress")
+    fun requirementProgress(
+        @AuthenticationPrincipal jwt: Jwt,
+        @PathVariable projectId: UUID
+    ): Map<String, Long> = reviewService.requirementProgress(projectId, jwt.toActor())
+
     @GetMapping("/requirements/{requirementId}")
     fun getRequirement(
         @AuthenticationPrincipal jwt: Jwt,
