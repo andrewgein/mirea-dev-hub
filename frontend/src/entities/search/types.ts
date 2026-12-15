@@ -1,4 +1,4 @@
-import type { ProjectType, ProjectStatus } from '@/entities/project/types'
+import type { PersonalProjectScope, ProjectType, ProjectStatus } from '@/entities/project/types'
 import type { ImplementationStatus } from '@/entities/implementation/types'
 
 export type SearchSort = 'RELEVANCE' | 'NEWEST' | 'OLDEST'
@@ -9,6 +9,7 @@ export interface SearchParams {
   status?: ProjectStatus
   implementationStatus?: ImplementationStatus
   ownerId?: string
+  scope?: PersonalProjectScope | 'GLOBAL'
   sort?: SearchSort
   offset?: number
   limit?: number

@@ -10,6 +10,7 @@ import ru.mirea.dev.hub.model.*
 import ru.mirea.dev.hub.model.event.ProjectEventType
 import ru.mirea.dev.hub.repository.ProjectRepository
 import ru.mirea.dev.hub.client.AccessClient
+import ru.mirea.dev.hub.grpc.project.ProjectSearchScope
 import java.time.Instant
 import java.util.UUID
 
@@ -48,6 +49,30 @@ class ProjectService(
     }
 
     @Transactional(readOnly = true)
+    fun findPersonal(actor: ProjectActor, scope: ProjectSearchScope, pageable: Pageable): Page<Project> {
+        if (scope == ProjectSearchScope.OWNED) return findOwned(actor.id, pageable)
+        if (scope != ProjectSearchScope.PERSONAL && scope != ProjectSearchScope.MEMBER) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid personal project scope")
+        }
+        val memberProjectIds = accessClient.findMemberProjectIds()
+        if (scope == ProjectSearchScope.MEMBER) {
+            return if (memberProjectIds.isEmpty()) Page.empty(pageable)
+            else projectRepository.findAllByIdInAndOwnerIdNot(memberProjectIds, actor.id, pageable)
+        }
+        if (memberProjectIds.isEmpty()) return findOwned(actor.id, pageable)
+        return projectRepository.findAllVisible(
+            userId = actor.id,
+            admin = false,
+            universityMember = false,
+            visibility = ProjectVisibility.UNIVERSITY,
+            memberProjectIds = memberProjectIds,
+            type = null,
+            status = null,
+            pageable = pageable
+        )
+    }
+
+    @Transactional(readOnly = true)
     fun findById(id: UUID, actor: ProjectActor): Project {
         val project = getProject(id)
         requirePermission(
@@ -59,19 +84,30 @@ class ProjectService(
     }
 
     @Transactional(readOnly = true)
-    fun findVisibleByIds(ids: Collection<UUID>, actor: ProjectActor, token: String): List<Project> {
-        if (ids.isEmpty()) {
-            return emptyList()
-        }
+    fun findVisibleByIds(
+        ids: Collection<UUID>, actor: ProjectActor, token: String,
+        scope: ProjectSearchScope = ProjectSearchScope.GLOBAL
+    ): List<Project> {
+        require(scope != ProjectSearchScope.UNRECOGNIZED)
+        if (ids.isEmpty()) return emptyList()
 
-        val memberProjectIds = if (actor.isAdmin) {
+        val memberProjectIds = if (scope == ProjectSearchScope.OWNED ||
+            (scope == ProjectSearchScope.GLOBAL && actor.isAdmin)) {
             emptySet()
         } else {
             accessClient.findMemberProjectIds(token)
         }
         return projectRepository.findAllById(ids).filter { project ->
-            actor.isAdmin || project.ownerId == actor.id || project.id in memberProjectIds ||
-                    (actor.isUniversityMember && project.visibility == ProjectVisibility.UNIVERSITY)
+            val owned = project.ownerId == actor.id
+            val member = project.id in memberProjectIds
+            when (scope) {
+                ProjectSearchScope.GLOBAL -> actor.isAdmin || owned || member ||
+                        (actor.isUniversityMember && project.visibility == ProjectVisibility.UNIVERSITY)
+                ProjectSearchScope.PERSONAL -> owned || member
+                ProjectSearchScope.OWNED -> owned
+                ProjectSearchScope.MEMBER -> member && !owned
+                else -> false
+            }
         }
     }
 

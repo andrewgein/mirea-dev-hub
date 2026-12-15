@@ -16,6 +16,7 @@ import ru.mirea.dev.hub.model.ProjectActor
 import ru.mirea.dev.hub.model.ProjectStatus
 import ru.mirea.dev.hub.model.ProjectType
 import ru.mirea.dev.hub.service.ProjectService
+import ru.mirea.dev.hub.grpc.project.ProjectSearchScope
 import java.util.UUID
 
 @RestController
@@ -55,6 +56,15 @@ class ProjectController(
             }
         )
     }
+
+    @GetMapping("/participating")
+    fun getParticipating(
+        @AuthenticationPrincipal jwt: Jwt,
+        @RequestParam(defaultValue = "PERSONAL") scope: ProjectSearchScope,
+        @PageableDefault(size = 20, sort = ["createdAt", "id"], direction = Sort.Direction.DESC) pageable: Pageable
+    ): PagedModel<ProjectResponse> = PagedModel(
+        projectService.findPersonal(jwt.toActor(), scope, pageable).map { ProjectResponse.from(it) }
+    )
 
     @GetMapping("/{id}")
     fun getById(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): ProjectResponse {

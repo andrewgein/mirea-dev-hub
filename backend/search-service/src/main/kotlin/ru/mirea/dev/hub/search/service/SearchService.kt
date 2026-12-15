@@ -20,7 +20,7 @@ class SearchService(
 
         for (batch in candidates.chunked(100)) {
 
-            val projects = projectClient.findVisible(projectIds = batch.map { it.projectId }, token = token)
+            val projects = projectClient.findVisible(projectIds = batch.map { it.projectId }, token = token, scope = query.scope)
                 .associateBy {
                     it.id
                 }

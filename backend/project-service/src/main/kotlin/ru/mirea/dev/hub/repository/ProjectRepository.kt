@@ -17,6 +17,8 @@ interface ProjectRepository : JpaRepository<Project, UUID> {
 
     fun findAllByOwnerId(ownerId: UUID, pageable: Pageable): Page<Project>
 
+    fun findAllByIdInAndOwnerIdNot(ids: Collection<UUID>, ownerId: UUID, pageable: Pageable): Page<Project>
+
     @Query(
         """
         SELECT p FROM Project p

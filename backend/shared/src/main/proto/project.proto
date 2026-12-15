@@ -59,12 +59,21 @@ message ChangeOwnerRequest {
     string new_owner_id = 4;
 }
 
+enum ProjectSearchScope {
+    GLOBAL = 0;
+    PERSONAL = 1;
+    OWNED = 2;
+    MEMBER = 3;
+}
+
 message GetVisibleProjectsRequest {
     repeated string project_ids = 1;
+    ProjectSearchScope scope = 2;
 }
 
 message GetVisibleProjectsResponse {
     repeated VisibleProject projects = 1;
+    ProjectSearchScope scope = 2;
 }
 
 message VisibleProject {

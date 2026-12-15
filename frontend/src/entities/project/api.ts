@@ -1,5 +1,5 @@
 import { api } from '@/shared/api/client'
-import type { CreateProjectRequest, PageParams, Project, ProjectListParams, ProjectPage, UpdateProjectRequest } from './types'
+import type { CreateProjectRequest, PageParams, PersonalProjectScope, Project, ProjectListParams, ProjectPage, UpdateProjectRequest } from './types'
 
 function query(params: ProjectListParams): string {
   const values = new URLSearchParams()
@@ -19,6 +19,11 @@ export const projectApi = {
   },
   getOwned(params: PageParams = {}) {
     return api<ProjectPage>(`/projects/owned${query(params)}`)
+  },
+  getParticipating(scope: PersonalProjectScope, params: PageParams = {}) {
+    const values = new URLSearchParams(query(params))
+    values.set('scope', scope)
+    return api<ProjectPage>(`/projects/participating?${values}`)
   },
   getById(id: string) {
     return api<Project>(`/projects/${encodeURIComponent(id)}`)

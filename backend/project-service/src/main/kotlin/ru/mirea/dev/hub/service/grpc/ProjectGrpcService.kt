@@ -98,10 +98,12 @@ class ProjectGrpcService(
             val projects = projectService.findVisibleByIds(
                 ids = request.projectIdsList.map(UUID::fromString),
                 actor = actor,
-                token = token
+                token = token,
+                scope = request.scope
             )
 
             GetVisibleProjectsResponse.newBuilder()
+                .setScope(request.scope)
                 .addAllProjects(projects.map { project ->
                     VisibleProject.newBuilder()
                         .setProjectId(requireNotNull(project.id).toString())

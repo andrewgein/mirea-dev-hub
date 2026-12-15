@@ -34,6 +34,8 @@ export interface UpdateProjectRequest {
   visibility: ProjectVisibility
 }
 
+export type PersonalProjectScope = 'PERSONAL' | 'OWNED' | 'MEMBER'
+
 export interface PageParams {
   page?: number
   size?: number

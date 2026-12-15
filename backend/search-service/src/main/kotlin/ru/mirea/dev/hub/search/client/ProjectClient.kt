@@ -1,8 +1,11 @@
 package ru.mirea.dev.hub.client
 
 import org.springframework.stereotype.Component
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import ru.mirea.dev.hub.grpc.project.GetVisibleProjectsRequest
 import ru.mirea.dev.hub.grpc.project.ProjectRpcGrpc
+import ru.mirea.dev.hub.grpc.project.ProjectSearchScope
 import ru.mirea.dev.hub.model.ProjectStatus
 import ru.mirea.dev.hub.model.ProjectType
 import ru.mirea.dev.hub.model.SearchProject
@@ -15,7 +18,10 @@ class ProjectClient(
     private val stub: ProjectRpcGrpc.ProjectRpcBlockingStub
 ) {
 
-    fun findVisible(projectIds: Collection<UUID>, token: String): List<SearchProject> {
+    fun findVisible(
+        projectIds: Collection<UUID>, token: String,
+        scope: ProjectSearchScope = ProjectSearchScope.GLOBAL
+    ): List<SearchProject> {
         if (projectIds.isEmpty()) {
             return emptyList()
         }
@@ -24,6 +30,7 @@ class ProjectClient(
 
         val request = GetVisibleProjectsRequest.newBuilder()
             .addAllProjectIds(projectIds.map(UUID::toString))
+            .setScope(scope)
             .build()
 
         val response = InternalGrpcClient.execute {
@@ -32,6 +39,10 @@ class ProjectClient(
                 .getVisibleProjects(request)
         }
 
+        // A pre-upgrade project-service ignores scope; never expose global results as personal.
+        if (response.scope != scope) {
+            throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Project scope is not supported by project-service")
+        }
         return response.projectsList.map {
             SearchProject(
                 id = UUID.fromString(it.projectId),

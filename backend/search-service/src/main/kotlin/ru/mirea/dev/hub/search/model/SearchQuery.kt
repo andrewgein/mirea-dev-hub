@@ -1,6 +1,7 @@
 package ru.mirea.dev.hub.model
 
 import java.util.UUID
+import ru.mirea.dev.hub.grpc.project.ProjectSearchScope
 
 data class SearchQuery(
     val query: String?,
@@ -10,5 +11,6 @@ data class SearchQuery(
     val ownerId: UUID?,
     val sort: SearchSort,
     val offset: Int,
-    val limit: Int
+    val limit: Int,
+    val scope: ProjectSearchScope = ProjectSearchScope.GLOBAL
 )
