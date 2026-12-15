@@ -50,7 +50,7 @@ const ready = computed(() => canRead.value && current.value?.status === 'READY')
 const tabs = [
   { id: 'code', label: 'Код' },
   { id: 'branches', label: 'Ветки' }, { id: 'commits', label: 'Коммиты' },
-  { id: 'issues', label: 'Issues' }, { id: 'pulls', label: 'Pull Requests' },
+  { id: 'pulls', label: 'Pull Requests' },
 ] as const
 type Tab = typeof tabs[number]['id']
 type DataTab = Exclude<Tab, 'code'>
@@ -116,13 +116,11 @@ const key = (kind: DataTab) => computed(() => ['repository', selectedId.value, k
 const enabled = (kind: DataTab) => computed(() => ready.value && tab.value === kind)
 const branches = useQuery({ queryKey: key('branches'), queryFn: () => repositoryApi.getBranches(selectedId.value, page.value), enabled: enabled('branches'), retry: false })
 const commits = useQuery({ queryKey: key('commits'), queryFn: () => repositoryApi.getCommits(selectedId.value, page.value), enabled: enabled('commits'), retry: false })
-const issues = useQuery({ queryKey: key('issues'), queryFn: () => repositoryApi.getIssues(selectedId.value, page.value), enabled: enabled('issues'), retry: false })
 const pulls = useQuery({ queryKey: key('pulls'), queryFn: () => repositoryApi.getPullRequests(selectedId.value, page.value), enabled: enabled('pulls'), retry: false })
 const { data: branchItems } = branches
 const { data: commitItems } = commits
-const { data: issueItems } = issues
 const { data: pullItems } = pulls
-const activeQuery = computed(() => ({ branches, commits, issues, pulls })[tab.value === 'code' ? 'branches' : tab.value])
+const activeQuery = computed(() => ({ branches, commits, pulls })[tab.value === 'code' ? 'branches' : tab.value])
 const itemsLoading = computed(() => activeQuery.value.isPending.value)
 const itemsError = computed(() => activeQuery.value.error.value)
 const itemCount = computed(() => activeQuery.value.data.value?.length ?? 0)
@@ -231,12 +229,6 @@ async function mergePull() {
             <div v-for="item in commitItems" :key="item.sha" class="space-y-1 p-3 text-sm">
               <p class="whitespace-pre-wrap break-words font-medium">{{ item.message }}</p><p class="text-xs text-muted-foreground">{{ item.author }} · {{ date(item.createdAt) }} · <code>{{ short(item.sha) }}</code></p>
             </div>
-          </div>
-          <div v-else-if="tab === 'issues'" class="divide-y rounded-md border">
-            <details v-for="item in issueItems" :key="item.number" class="p-3 text-sm">
-              <summary class="cursor-pointer break-words font-medium">#{{ item.number }} {{ item.title }} <Badge variant="secondary">{{ item.state }}</Badge></summary>
-              <p class="mt-2 text-xs text-muted-foreground">{{ item.author }} · {{ date(item.createdAt) }}</p><p class="mt-2 whitespace-pre-wrap break-words">{{ item.body || 'Без описания' }}</p>
-            </details>
           </div>
           <div v-else-if="tab === 'pulls'" class="divide-y rounded-md border">
             <button v-for="item in pullItems" :key="item.number" type="button" class="flex w-full flex-wrap items-center justify-between gap-2 p-3 text-left text-sm hover:bg-muted/50" :class="{ 'bg-muted': number === item.number }" :disabled="busy" @click="openPull(item.number)">

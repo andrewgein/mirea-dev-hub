@@ -118,7 +118,7 @@ async function submit() {
               <Textarea id="implementation-comment" v-model="comment" :required="commentRequired" :disabled="saving" maxlength="2000" rows="4" placeholder="Причина перехода или рекомендации" />
               <p class="text-right text-xs text-muted-foreground">{{ comment.length }} / 2000</p>
             </div>
-            <p v-if="target === 'READY_FOR_PILOT' || target === 'PILOT_IMPLEMENTATION' || target === 'IMPLEMENTED'" class="text-xs text-muted-foreground">Все обязательные требования должны быть выполнены. Backend проверит их перед изменением стадии.</p>
+            <p v-if="target === 'READY_FOR_PILOT' || target === 'PILOT_IMPLEMENTATION' || target === 'IMPLEMENTED'" class="text-xs text-muted-foreground">Для перехода необходимо выполнить все обязательные требования.</p>
             <Button type="submit" :disabled="saving || !canSubmit">{{ saving ? 'Сохранение…' : 'Изменить стадию' }}</Button>
           </form>
           <p v-else class="text-sm text-muted-foreground">Нет доступных переходов для текущего пользователя.</p>
@@ -137,14 +137,14 @@ async function submit() {
           <Alert v-else-if="historyError" variant="destructive"><AlertTitle>Не удалось загрузить историю</AlertTitle><AlertDescription>{{ historyError.message }} <Button variant="outline" size="sm" @click="refetchHistory()">Повторить</Button></AlertDescription></Alert>
           <template v-else-if="history">
             <p v-if="!history.content.length" class="text-sm text-muted-foreground">Переходов пока нет.</p>
-            <div v-for="item in history.content" :key="item.id" class="space-y-2 rounded-md border p-3">
+            <div v-for="item in history.content" :key="item.id" class="space-y-2 border-b border-border py-3">
               <div class="flex flex-wrap items-center gap-2 text-sm"><Badge variant="outline">{{ labels[item.previousStatus] }}</Badge><span aria-hidden="true">→</span><Badge variant="secondary">{{ labels[item.newStatus] }}</Badge></div>
               <p v-if="item.comment" class="whitespace-pre-wrap break-words text-sm">{{ item.comment }}</p>
               <p class="text-xs text-muted-foreground">{{ new Date(item.createdAt).toLocaleString('ru-RU') }} · версия {{ item.version }}</p>
               <p class="break-all font-mono text-xs text-muted-foreground">Автор: {{ item.changedBy }}</p>
             </div>
           </template>
-          <div class="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm">
+          <div v-if="page > 0 || (history?.page.totalPages ?? 0) > 1" class="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm">
             <Button size="sm" variant="outline" :disabled="page === 0 || historyLoading" @click="page--">Назад</Button>
             <span>Страница {{ page + 1 }}<template v-if="history"> из {{ Math.max(1, history.page.totalPages) }}</template></span>
             <Button size="sm" variant="outline" :disabled="historyLoading || !history || page + 1 >= history.page.totalPages" @click="page++">Далее</Button>

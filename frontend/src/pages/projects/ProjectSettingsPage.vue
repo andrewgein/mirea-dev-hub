@@ -10,7 +10,7 @@ import { useProject } from '@/entities/project/project'
 import { projectTypes, projectStatuses, projectVisibilities, typeLabels, statusLabels, visibilityLabels, type Project, type UpdateProjectRequest } from '@/entities/project/types'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -94,12 +94,12 @@ async function apply(archive = false) {
         :to="settingsTarget(item.id)"
         :aria-current="activeSettingsTab === item.id ? 'page' : undefined"
         class="shrink-0 border-b-2 px-1 pb-2 text-sm font-medium transition-colors hover:text-foreground"
-        :class="activeSettingsTab === item.id ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground'"
+        :class="activeSettingsTab === item.id ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground'"
       >{{ item.label }}</RouterLink>
     </nav>
     <Alert v-if="error" variant="destructive"><AlertTitle>Ошибка</AlertTitle><AlertDescription>{{ error }}</AlertDescription></Alert>
     <Alert v-if="message"><AlertDescription>{{ message }}</AlertDescription></Alert>
-    <Card v-if="activeSettingsTab === 'general'"><CardContent class="pt-5">
+    <Card v-if="activeSettingsTab === 'general'"><CardContent>
       <p v-if="isLoading" class="text-sm text-muted-foreground">Загрузка…</p>
       <Alert v-else-if="loadError" variant="destructive"><AlertTitle>Не удалось загрузить проект</AlertTitle><AlertDescription>{{ loadError.message }}</AlertDescription></Alert>
       <form v-else-if="form" class="space-y-4" @submit.prevent="apply()">
@@ -115,14 +115,19 @@ async function apply(archive = false) {
         <div class="flex flex-wrap gap-2"><Button type="submit" :disabled="saving || !canEdit || !dirty || !form.name.trim()">Сохранить</Button><Button type="button" variant="outline" :disabled="saving || !dirty" @click="reset">Отменить изменения</Button></div>
       </form>
     </CardContent></Card>
-    <template v-if="activeSettingsTab === 'archive' && canArchive && project">
-    <p v-if="project.status === 'ARCHIVED'" class="text-sm text-muted-foreground">Проект архивирован.</p>
-    <Card v-else><CardHeader><CardTitle>Архивирование</CardTitle><CardDescription>Перевод проекта в архив. Репозитории не удаляются этой операцией.</CardDescription></CardHeader><CardContent>
+    <Card v-if="activeSettingsTab === 'archive' && canArchive && project"><CardContent class="space-y-3">
+      <p v-if="project.status === 'ARCHIVED'" class="text-sm text-muted-foreground">Проект архивирован.</p>
+      <template v-else>
+      <p class="text-sm text-muted-foreground">При архивировании проекта репозитории сохраняются.</p>
       <Button v-if="!confirming" variant="destructive" :disabled="saving || dirty" @click="confirming = true">Архивировать проект</Button>
       <div v-else class="space-y-3"><p class="text-sm">Подтвердите архивирование проекта.</p><div class="flex gap-2"><Button variant="destructive" :disabled="saving || dirty" @click="apply(true)">Подтвердить</Button><Button variant="outline" :disabled="saving" @click="confirming = false">Отмена</Button></div></div>
       <p v-if="dirty" class="mt-2 text-xs text-muted-foreground">Сначала сохраните или отмените изменения.</p>
+      </template>
     </CardContent></Card>
-    </template>
-    <ProjectTransferPanel v-if="activeSettingsTab === 'transfer' && canTransfer && project" :key="project.id" :project="project" mode="owner" />
+    <Card v-if="activeSettingsTab === 'transfer' && canTransfer && project">
+      <CardContent>
+        <ProjectTransferPanel :key="project.id" :project="project" mode="owner" />
+      </CardContent>
+    </Card>
   </section>
 </template>

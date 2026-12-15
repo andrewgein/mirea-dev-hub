@@ -52,8 +52,7 @@ async function submit() {
 </script>
 
 <template>
-  <section v-if="visible && (mode === 'owner' || eligible || latest)" class="min-w-0 space-y-3" :class="mode === 'owner' ? 'border-t border-border pt-5' : ''">
-    <h2 v-if="mode === 'owner'" class="text-lg font-semibold">Передача проекта</h2>
+  <section v-if="visible && (mode === 'owner' || eligible || latest)" class="min-w-0 space-y-3">
     <p v-if="isPending" class="text-sm text-muted-foreground">Загрузка заявки…</p>
     <div v-else-if="loadError" class="flex flex-wrap items-center gap-2 text-sm text-destructive" role="alert">
       Не удалось загрузить заявку.

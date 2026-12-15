@@ -2,7 +2,7 @@
 import TransferProjectLink from './TransferProjectLink.vue'
 import { computed } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
-import { ClipboardCheck, Code, GitBranch, GitCommitHorizontal, GitPullRequest, CircleDot, Settings2, UsersRound } from 'lucide-vue-next'
+import { ClipboardCheck, Code, GitBranch, GitCommitHorizontal, GitPullRequest, Settings2, UsersRound } from 'lucide-vue-next'
 import { useProject } from '@/entities/project/project'
 import { usePermissions } from '@/entities/access/access'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -16,7 +16,6 @@ const tabs = [
   { label: 'Код', suffix: '', icon: Code },
   { label: 'Ветки', suffix: '', gitTab: 'branches', icon: GitBranch },
   { label: 'Коммиты', suffix: '', gitTab: 'commits', icon: GitCommitHorizontal },
-  { label: 'Issues', suffix: '', gitTab: 'issues', icon: CircleDot },
   { label: 'Pull Requests', suffix: '', gitTab: 'pulls', icon: GitPullRequest },
   { label: 'Внедрение', suffix: 'implementation', icon: ClipboardCheck },
   { label: 'Участники', suffix: 'members', icon: UsersRound },
@@ -29,7 +28,7 @@ const visibleTabs = computed(() => tabs.filter(tab => {
   return true
 }))
 const activeTab = computed(() => route.path.split('/').filter(Boolean)[2] ?? '')
-const gitTabs = ['branches', 'commits', 'issues', 'pulls']
+const gitTabs = ['branches', 'commits', 'pulls']
 const activeNavigation = computed(() => {
   if (activeTab.value) return activeTab.value
   const value = route.query.tab

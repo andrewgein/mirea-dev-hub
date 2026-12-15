@@ -137,8 +137,10 @@ async function decide() {
 <template>
   <section class="min-w-0 space-y-4">
     <Card>
-      <CardHeader><div class="flex flex-wrap items-center justify-between gap-2"><CardTitle>Требования</CardTitle><Button v-if="canReview" size="sm" variant="outline" :disabled="saving" @click="showCreate = !showCreate">{{ showCreate ? 'Закрыть форму' : 'Добавить требование' }}</Button></div></CardHeader>
       <CardContent class="space-y-4">
+        <div v-if="canReview" class="flex justify-end">
+          <Button size="sm" variant="outline" :disabled="saving" @click="showCreate = !showCreate">{{ showCreate ? 'Закрыть форму' : 'Добавить требование' }}</Button>
+        </div>
         <p v-if="sessionPending || permissionsPending" class="text-sm text-muted-foreground">Загрузка прав доступа…</p>
         <Alert v-else-if="sessionError || permissionsError" variant="destructive"><AlertTitle>Не удалось проверить доступ</AlertTitle><AlertDescription>{{ sessionError?.message || permissionsError?.message }}</AlertDescription></Alert>
         <p v-else-if="!canRead" class="text-sm text-muted-foreground">У вас нет доступа к требованиям проекта.</p>
@@ -160,20 +162,20 @@ async function decide() {
             <label class="flex items-center gap-2 text-sm"><input v-model="form.mandatory" type="checkbox" /> Обязательное требование</label>
             <Button type="submit" :disabled="saving || !canCreate">Создать</Button>
           </form>
-          <div class="flex items-center justify-between gap-2"><span class="text-sm text-muted-foreground">Всего: {{ requirements?.page.totalElements ?? 0 }}</span><Button variant="ghost" size="sm" :disabled="listLoading" @click="reloadList()">Обновить</Button></div>
-          <Alert v-if="listError" variant="destructive"><AlertDescription>{{ listError.message }}</AlertDescription></Alert>
+
+          <Alert v-if="listError" variant="destructive"><AlertDescription>{{ listError.message }} <Button variant="ghost" size="sm" :disabled="listLoading" @click="reloadList()">Повторить</Button></AlertDescription></Alert>
           <p v-else-if="listLoading && !requirements" class="text-sm text-muted-foreground">Загрузка…</p>
           <p v-else-if="!requirements?.content.length" class="text-sm text-muted-foreground">Требований пока нет.</p>
-          <button v-for="item in requirements?.content ?? []" :key="item.id" type="button" class="block w-full space-y-2 rounded-md border p-3 text-left hover:bg-muted/50" :class="{ 'border-primary': selectedId === item.id }" :disabled="saving" @click="selectedId = item.id">
+          <button v-for="item in requirements?.content ?? []" :key="item.id" type="button" class="block w-full space-y-1 border-b border-border px-2 py-3 text-left hover:bg-muted/50" :class="{ 'bg-muted/50': selectedId === item.id }" :disabled="saving" @click="selectedId = item.id">
             <div class="flex flex-wrap items-center justify-between gap-2"><span class="break-all font-medium">{{ item.title }}</span><Badge variant="secondary">{{ labels[item.status] }}</Badge></div>
             <p class="text-xs text-muted-foreground">{{ item.mandatory ? 'Обязательное' : 'Необязательное' }} · {{ item.issueNumber === null ? 'Issue ещё не привязан' : `Issue #${item.issueNumber}` }}</p>
           </button>
-          <div v-if="requirements" class="flex items-center justify-between gap-2 text-sm"><Button variant="outline" size="sm" :disabled="page === 0 || listLoading" @click="page--">Назад</Button><span>{{ page + 1 }} / {{ Math.max(1, requirements.page.totalPages) }}</span><Button variant="outline" size="sm" :disabled="page + 1 >= requirements.page.totalPages || listLoading" @click="page++">Далее</Button></div>
+          <div v-if="page > 0 || (requirements?.page.totalPages ?? 0) > 1" class="flex items-center justify-between gap-2 text-sm"><Button variant="outline" size="sm" :disabled="page === 0 || listLoading" @click="page--">Назад</Button><span>{{ page + 1 }} / {{ Math.max(1, requirements?.page.totalPages ?? 1) }}</span><Button variant="outline" size="sm" :disabled="!requirements || page + 1 >= requirements.page.totalPages || listLoading" @click="page++">Далее</Button></div>
         </template>
       </CardContent>
     </Card>
     <Card v-if="selectedId && canRead">
-      <CardHeader><div class="flex items-center justify-between gap-2"><CardTitle class="break-all">{{ selected?.title ?? 'Требование' }}</CardTitle><Button variant="ghost" size="sm" :disabled="detailLoading" @click="reloadDetail()">Обновить</Button></div></CardHeader>
+      <CardHeader><div class="flex items-center justify-between gap-2"><CardTitle class="break-all">{{ selected?.title ?? 'Требование' }}</CardTitle><Button v-if="detailError" variant="ghost" size="sm" :disabled="detailLoading" @click="reloadDetail()">Повторить</Button></div></CardHeader>
       <CardContent class="space-y-4">
         <Alert v-if="detailError" variant="destructive"><AlertDescription>{{ detailError.message }}</AlertDescription></Alert>
         <p v-else-if="!selected" class="text-sm text-muted-foreground">Загрузка…</p>
@@ -184,7 +186,7 @@ async function decide() {
           <p class="break-all text-xs text-muted-foreground">Репозиторий: {{ selected.repositoryId }}</p>
           <p v-if="selected.decisionComment" class="whitespace-pre-wrap break-words rounded-md bg-muted p-3 text-sm">Решение: {{ selected.decisionComment }}</p>
           <div v-if="selected.pullRequestNumber !== null" class="space-y-2 rounded-md border p-3 text-sm">
-            <div class="flex items-center justify-between gap-2"><p class="font-medium">Pull Request #{{ selected.pullRequestNumber }}</p><Button variant="ghost" size="sm" :disabled="pullLoading" @click="reloadPull()">Обновить</Button></div>
+            <div class="flex items-center justify-between gap-2"><p class="font-medium">Pull Request #{{ selected.pullRequestNumber }}</p><Button v-if="pullError" variant="ghost" size="sm" :disabled="pullLoading" @click="reloadPull()">Повторить</Button></div>
             <p v-if="pullError" class="text-destructive">{{ pullError.message }}</p>
             <p v-else-if="pullLoading && !pull">Загрузка…</p>
             <template v-if="pull && !pullError"><p class="break-words">{{ pull.title }}</p><p class="break-all text-muted-foreground">{{ pull.headRef }} → {{ pull.baseRef }}</p><Badge variant="secondary">{{ pull.merged ? 'Слит' : pull.state === 'open' ? 'Открыт' : 'Закрыт' }}</Badge></template>
@@ -205,7 +207,7 @@ async function decide() {
             <h3 class="font-medium">История требования</h3>
             <p v-if="historyError" class="text-sm text-destructive">{{ historyError.message }}</p><p v-else-if="historyLoading && !history" class="text-sm text-muted-foreground">Загрузка…</p><p v-else-if="!history?.content.length" class="text-sm text-muted-foreground">История пуста.</p>
             <div v-for="action in history?.content ?? []" :key="action.id" class="space-y-1 rounded-md border p-3 text-sm"><p class="font-medium">{{ actionLabels[action.action] ?? action.action }}</p><p class="text-xs text-muted-foreground">{{ date(action.createdAt) }}</p><p class="break-all text-xs text-muted-foreground">Пользователь: {{ action.actorId }}</p><p v-if="action.pullRequestNumber !== null" class="text-xs">PR #{{ action.pullRequestNumber }}</p><p v-if="action.comment" class="whitespace-pre-wrap break-words">{{ action.comment }}</p></div>
-            <div v-if="history" class="flex items-center justify-between gap-2 text-sm"><Button variant="outline" size="sm" :disabled="historyPage === 0 || historyLoading" @click="historyPage--">Назад</Button><span>{{ historyPage + 1 }} / {{ Math.max(1, history.page.totalPages) }}</span><Button variant="outline" size="sm" :disabled="historyPage + 1 >= history.page.totalPages || historyLoading" @click="historyPage++">Далее</Button></div>
+            <div v-if="historyPage > 0 || (history?.page.totalPages ?? 0) > 1" class="flex items-center justify-between gap-2 text-sm"><Button variant="outline" size="sm" :disabled="historyPage === 0 || historyLoading" @click="historyPage--">Назад</Button><span>{{ historyPage + 1 }} / {{ Math.max(1, history?.page.totalPages ?? 1) }}</span><Button variant="outline" size="sm" :disabled="!history || historyPage + 1 >= history.page.totalPages || historyLoading" @click="historyPage++">Далее</Button></div>
           </div>
         </template>
       </CardContent>
