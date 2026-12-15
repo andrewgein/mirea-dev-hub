@@ -102,7 +102,7 @@ function changeBranch(event: Event) { navigate('', false, (event.target as HTMLS
       <p v-if="info.empty" class="rounded-md border p-4 text-sm text-muted-foreground">Репозиторий пуст. Сделайте первый commit и push, затем обновите страницу.</p>
       <p v-else-if="!gitRef" class="text-sm text-muted-foreground">Выберите ветку для просмотра файлов.</p>
       <template v-else>
-        <nav class="flex min-w-0 flex-wrap items-center gap-1 text-sm" aria-label="Путь в репозитории">
+        <nav v-if="currentPath" class="flex min-w-0 flex-wrap items-center gap-1 text-sm" aria-label="Путь в репозитории">
           <Button v-if="currentPath" variant="ghost" size="sm" :aria-label="treeVisible ? 'Скрыть дерево файлов' : 'Показать дерево файлов'" @click="treeVisible = !treeVisible"><PanelLeft class="size-4" /></Button>
           <button type="button" class="flex items-center gap-1 break-all font-medium text-primary hover:underline" @click="navigate('')"><Folder class="size-4 shrink-0" />{{ repositoryName }}</button>
           <template v-for="(crumb, index) in crumbs" :key="crumb.path">
