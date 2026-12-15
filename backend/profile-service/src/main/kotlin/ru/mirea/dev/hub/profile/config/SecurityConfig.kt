@@ -26,7 +26,6 @@ class SecurityConfig {
                 it.requestMatchers("/api/profiles/me").authenticated()
                 it.requestMatchers(HttpMethod.GET, "/api/profiles/**").hasAnyRole(
                     "STUDENT",
-                    "TEACHER",
                     "EXPERT",
                     "ADMIN"
                 )

@@ -23,9 +23,9 @@ const { hasPermission, error: permissionsError } = usePermissions(id)
 const canEdit = computed(() => hasPermission('EDIT_PROJECT'))
 const canArchive = computed(() => hasPermission('ARCHIVE_PROJECT'))
 const canChangeVisibility = computed(() => hasPermission('CHANGE_VISIBILITY'))
-const { data: session, isAdmin } = useRoles()
+const { data: session } = useRoles()
 const canTransfer = computed(() => Boolean(project.value && session.value &&
-  (project.value.ownerId === session.value.id || isAdmin.value)))
+  project.value.ownerId === session.value.id))
 const settingsTabs = computed(() => [
   { id: 'general', label: 'Основные', visible: true },
   { id: 'transfer', label: 'Передача проекта', visible: canTransfer.value },

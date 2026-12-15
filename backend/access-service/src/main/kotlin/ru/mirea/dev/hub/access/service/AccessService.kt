@@ -167,7 +167,7 @@ class AccessService(
 
     private fun resolveUnrestrictedPermissions(project: ProjectAccessInfo, actor: AccessActor): Set<ProjectPermission> {
 
-        if (actor.isAdmin || project.ownerId == actor.id) {
+        if (project.ownerId == actor.id) {
             return ProjectPermission.entries.toSet()
         }
 

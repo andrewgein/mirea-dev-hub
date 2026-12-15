@@ -23,8 +23,7 @@ interface ProjectRepository : JpaRepository<Project, UUID> {
         """
         SELECT p FROM Project p
         WHERE (
-            :admin = true
-            OR p.ownerId = :userId
+            p.ownerId = :userId
             OR (
                 :universityMember = true
                 AND p.visibility = :visibility
@@ -41,7 +40,6 @@ interface ProjectRepository : JpaRepository<Project, UUID> {
     )
     fun findAllVisible(
         @Param("userId") userId: UUID,
-        @Param("admin") admin: Boolean,
         @Param("universityMember") universityMember: Boolean,
         @Param("visibility") visibility: ProjectVisibility,
         @Param("expert") expert: Boolean,

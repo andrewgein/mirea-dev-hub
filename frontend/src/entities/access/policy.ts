@@ -1,9 +1,9 @@
 import type { Role } from '../account/types'
 import type { ProjectPermission } from './types'
 
-export const PROJECT_CREATOR_ROLES = ['STUDENT', 'TEACHER', 'ADMIN'] as const satisfies readonly Role[]
-export const REGISTRY_ROLES = ['TEACHER', 'EXPERT', 'ADMIN'] as const satisfies readonly Role[]
-export const REVIEWER_ROLES = ['EXPERT', 'ADMIN'] as const satisfies readonly Role[]
+export const PROJECT_CREATOR_ROLES = ['STUDENT'] as const satisfies readonly Role[]
+export const REGISTRY_ROLES = ['EXPERT'] as const satisfies readonly Role[]
+export const REVIEWER_ROLES = ['EXPERT'] as const satisfies readonly Role[]
 export const ADMIN_ROLES = ['ADMIN'] as const satisfies readonly Role[]
 
 export function hasAnyRole(roles: readonly Role[], required: readonly Role[]): boolean {

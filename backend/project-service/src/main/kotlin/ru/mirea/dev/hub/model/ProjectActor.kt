@@ -7,9 +7,6 @@ data class ProjectActor(
     val roles: Set<String>
 ) {
 
-    val isAdmin: Boolean
-        get() = "ADMIN" in roles
-
     val isExpert: Boolean
         get() = "EXPERT" in roles
 
@@ -17,7 +14,6 @@ data class ProjectActor(
         get() = roles.any {
             it in setOf(
                 "STUDENT",
-                "TEACHER",
                 "EXPERT",
                 "ADMIN"
             )

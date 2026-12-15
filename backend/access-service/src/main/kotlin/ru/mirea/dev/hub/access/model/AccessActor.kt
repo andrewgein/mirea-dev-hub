@@ -7,14 +7,11 @@ data class AccessActor(
     val roles: Set<String>
 ) {
 
-    val isAdmin: Boolean
-        get() = "ADMIN" in roles
-
     val isExpert: Boolean
         get() = "EXPERT" in roles
 
     val isUniversityMember: Boolean
         get() = roles.any {
-            it in setOf("STUDENT", "TEACHER", "EXPERT", "ADMIN")
+            it in setOf("STUDENT", "EXPERT", "ADMIN")
         }
 }

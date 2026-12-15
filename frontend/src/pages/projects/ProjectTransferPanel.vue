@@ -12,9 +12,9 @@ import TransferRequestDetails from './TransferRequestDetails.vue'
 
 const props = defineProps<{ project: Project; mode: 'owner' | 'requester' }>()
 const client = useQueryClient()
-const { data: session, isAdmin: admin, isStudent: student } = useRoles()
+const { data: session, isStudent: student } = useRoles()
 const owner = computed(() => !!session.value && props.project.ownerId === session.value.id)
-const visible = computed(() => props.mode === 'owner' ? owner.value || admin.value : student.value && !owner.value)
+const visible = computed(() => props.mode === 'owner' ? owner.value : student.value && !owner.value)
 const eligible = computed(() => props.mode === 'requester' && visible.value && props.project.status === 'SUSPENDED' && props.project.visibility === 'UNIVERSITY')
 const queryKey = computed(() => ['transfers', 'project', session.value?.id, props.project.id, props.mode])
 const query = useQuery({

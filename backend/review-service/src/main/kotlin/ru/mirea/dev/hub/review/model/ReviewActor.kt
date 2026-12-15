@@ -7,5 +7,5 @@ data class ReviewActor(
     val roles: Set<String>
 ) {
     val isReviewer: Boolean
-        get() = "EXPERT" in roles || "ADMIN" in roles
+        get() = "EXPERT" in roles
 }

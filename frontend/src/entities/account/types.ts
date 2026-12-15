@@ -1,7 +1,6 @@
 export const ROLES = [
   'USER',
   'STUDENT',
-  'TEACHER',
   'EXPERT',
   'ADMIN',
 ] as const

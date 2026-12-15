@@ -72,10 +72,6 @@ router.beforeEach(async to => {
     if (to.meta.roles && !hasAnyRole(account.roles, to.meta.roles)) {
       return { path: '/access-denied', replace: true }
     }
-    // Experts start in the review queue; administrators retain the registry.
-    if (to.path === '/projects' && account.roles.includes('EXPERT') && !account.roles.includes('ADMIN')) {
-      return { path: '/projects/review', replace: true }
-    }
     if (!to.meta.projectAccess) return true
     const projectId = String(to.params.id ?? '')
     const permissions = await queryClient.fetchQuery({

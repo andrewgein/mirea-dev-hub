@@ -23,7 +23,7 @@ const saving = ref(false)
 const error = ref('')
 const message = ref('')
 const roleLabels: Record<Role, string> = {
-  USER: 'Пользователь', STUDENT: 'Студент', TEACHER: 'Преподаватель',
+  USER: 'Пользователь', STUDENT: 'Студент',
   EXPERT: 'Эксперт', ADMIN: 'Администратор',
 }
 const { data: accounts, isFetching, error: listError, refetch } = useQuery({

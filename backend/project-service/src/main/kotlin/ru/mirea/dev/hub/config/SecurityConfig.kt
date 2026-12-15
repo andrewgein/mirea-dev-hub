@@ -23,11 +23,7 @@ class SecurityConfig {
             }
             .authorizeHttpRequests {
                 it.requestMatchers("/actuator/health").permitAll()
-                it.requestMatchers(HttpMethod.POST, "/api/projects").hasAnyRole(
-                    "STUDENT",
-                    "TEACHER",
-                    "ADMIN"
-                )
+                it.requestMatchers(HttpMethod.POST, "/api/projects").hasRole("STUDENT")
                 it.requestMatchers("/api/projects", "/api/projects/**").authenticated()
                 it.anyRequest().denyAll()
             }

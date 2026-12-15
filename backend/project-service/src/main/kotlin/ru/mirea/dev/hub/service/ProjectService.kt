@@ -25,15 +25,10 @@ class ProjectService(
 
     @Transactional(readOnly = true)
     fun findAll(actor: ProjectActor, type: ProjectType?, status: ProjectStatus?, pageable: Pageable): Page<Project> {
-        val memberProjectIds = if (actor.isAdmin) {
-            emptyList()
-        } else {
-            accessClient.findMemberProjectIds()
-        }
+        val memberProjectIds = accessClient.findMemberProjectIds()
 
         return projectRepository.findAllVisible(
             userId = actor.id,
-            admin = actor.isAdmin,
             universityMember = actor.isUniversityMember,
             visibility = ProjectVisibility.UNIVERSITY,
             expert = actor.isExpert,
@@ -64,7 +59,6 @@ class ProjectService(
         if (memberProjectIds.isEmpty()) return findOwned(actor.id, pageable)
         return projectRepository.findAllVisible(
             userId = actor.id,
-            admin = false,
             universityMember = false,
             visibility = ProjectVisibility.UNIVERSITY,
             expert = false,
@@ -95,8 +89,7 @@ class ProjectService(
         require(scope != ProjectSearchScope.UNRECOGNIZED)
         if (ids.isEmpty()) return emptyList()
 
-        val memberProjectIds = if (scope == ProjectSearchScope.OWNED ||
-            (scope == ProjectSearchScope.GLOBAL && actor.isAdmin)) {
+        val memberProjectIds = if (scope == ProjectSearchScope.OWNED) {
             emptySet()
         } else {
             accessClient.findMemberProjectIds(token)
@@ -105,7 +98,7 @@ class ProjectService(
             val owned = project.ownerId == actor.id
             val member = project.id in memberProjectIds
             when (scope) {
-                ProjectSearchScope.GLOBAL -> actor.isAdmin || owned || member ||
+                ProjectSearchScope.GLOBAL -> owned || member ||
                         (actor.isUniversityMember && project.visibility == ProjectVisibility.UNIVERSITY) ||
                         (actor.isExpert && project.visibility == ProjectVisibility.RESTRICTED)
                 ProjectSearchScope.PERSONAL -> owned || member
