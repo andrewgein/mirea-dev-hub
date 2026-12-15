@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { FolderKanban } from 'lucide-vue-next'
 import { gatewayApi } from '@/entities/session/gateway-api'
 import { ApiError } from '@/shared/api/client'
 import { Button } from '@/components/ui/button'
@@ -34,7 +33,7 @@ onMounted(checkSession)
   <main class="grid min-h-screen place-items-center bg-background px-4 py-10">
     <Card class="w-full max-w-md">
       <CardHeader class="space-y-3 text-center">
-        <div class="mx-auto grid size-12 place-items-center rounded-xl bg-primary text-primary-foreground"><FolderKanban class="size-6" /></div>
+        <img src="/mirea-gerb-colour.png" alt="" aria-hidden="true" class="mx-auto size-16 object-contain" />
         <CardTitle as="h1" class="text-2xl">MIREA DevHub</CardTitle>
         <CardDescription>Платформа студенческих разработок</CardDescription>
       </CardHeader>

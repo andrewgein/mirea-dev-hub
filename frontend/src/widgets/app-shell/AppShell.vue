@@ -27,9 +27,7 @@ const { data: session } = useSession(
     <header class="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/80">
       <div class="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6 lg:px-8">
         <RouterLink class="flex shrink-0 items-center gap-2.5 font-semibold tracking-tight" to="/projects">
-          <span class="grid size-8 place-items-center rounded-md bg-primary text-primary-foreground">
-            <FolderKanban class="size-4" aria-hidden="true" />
-          </span>
+          <img src="/mirea-gerb-colour.png" alt="" aria-hidden="true" class="size-9 shrink-0 object-contain" />
           <span>DevHub</span>
         </RouterLink>
 
