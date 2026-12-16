@@ -64,7 +64,7 @@ export const visibilityLabels: Record<ProjectVisibility, string> = {
 }
 
 export const visibilityDescriptions: Record<ProjectVisibility, string> = {
-  PRIVATE: 'Только владелец и приглашённые участники. Экспертиза недоступна.',
-  RESTRICTED: 'Владелец, участники и эксперты. Остальные пользователи не видят проект.',
-  UNIVERSITY: 'Информация доступна пользователям университета. Код — участникам с соответствующими правами и экспертам.',
+  PRIVATE: 'Код доступен владельцу и приглашённым участникам.',
+  RESTRICTED: 'Код доступен владельцу, участникам и экспертам.',
+  UNIVERSITY: 'Сведения и исходный код доступен всем.',
 }

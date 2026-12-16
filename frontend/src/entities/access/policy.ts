@@ -14,7 +14,7 @@ type PermissionCheck = (permission: ProjectPermission) => boolean
 
 // Matches review-service's requireReadAccess and implementation history access.
 export function canReadReview(hasPermission: PermissionCheck, reviewer: boolean): boolean {
-  return hasPermission('READ_PROJECT') && (reviewer || hasPermission('VIEW_MEMBERS'))
+  return hasPermission('READ_PROJECT') && ((reviewer && hasPermission('READ_REPOSITORY')) || hasPermission('VIEW_MEMBERS'))
 }
 
 export function canOpenProjectSettings(hasPermission: PermissionCheck): boolean {

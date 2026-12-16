@@ -29,6 +29,7 @@ class ProjectService(
 
         return projectRepository.findAllVisible(
             userId = actor.id,
+            admin = actor.isAdmin,
             universityMember = actor.isUniversityMember,
             visibility = ProjectVisibility.UNIVERSITY,
             expert = actor.isExpert,
@@ -59,6 +60,7 @@ class ProjectService(
         if (memberProjectIds.isEmpty()) return findOwned(actor.id, pageable)
         return projectRepository.findAllVisible(
             userId = actor.id,
+            admin = false,
             universityMember = false,
             visibility = ProjectVisibility.UNIVERSITY,
             expert = false,
@@ -98,7 +100,7 @@ class ProjectService(
             val owned = project.ownerId == actor.id
             val member = project.id in memberProjectIds
             when (scope) {
-                ProjectSearchScope.GLOBAL -> owned || member ||
+                ProjectSearchScope.GLOBAL -> actor.isAdmin || owned || member ||
                         (actor.isUniversityMember && project.visibility == ProjectVisibility.UNIVERSITY) ||
                         (actor.isExpert && project.visibility == ProjectVisibility.RESTRICTED)
                 ProjectSearchScope.PERSONAL -> owned || member

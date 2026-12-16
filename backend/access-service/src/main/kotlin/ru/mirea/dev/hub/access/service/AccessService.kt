@@ -183,6 +183,8 @@ class AccessService(
             actor.isExpert && project.visibility in setOf("RESTRICTED", "UNIVERSITY") ->
                 setOf(ProjectPermission.READ_PROJECT, ProjectPermission.READ_REPOSITORY)
             actor.isUniversityMember && project.visibility == "UNIVERSITY" ->
+                setOf(ProjectPermission.READ_PROJECT, ProjectPermission.READ_REPOSITORY)
+            actor.isAdmin ->
                 setOf(ProjectPermission.READ_PROJECT)
             else -> emptySet()
         }

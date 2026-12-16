@@ -7,6 +7,9 @@ data class AccessActor(
     val roles: Set<String>
 ) {
 
+    val isAdmin: Boolean
+        get() = "ADMIN" in roles
+
     val isExpert: Boolean
         get() = "EXPERT" in roles
 

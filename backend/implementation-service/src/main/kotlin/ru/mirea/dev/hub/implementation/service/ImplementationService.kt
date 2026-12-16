@@ -38,7 +38,9 @@ class ImplementationService(
     fun findHistory(projectId: UUID, actor: ImplementationActor, pageable: Pageable): Page<ImplementationTransition> {
 
         val permissions = getReadPermissions(projectId)
-        if (!actor.isReviewer && ProjectPermission.VIEW_MEMBERS !in permissions) {
+        val canReview = actor.isReviewer &&
+            ("ADMIN" !in actor.roles || ProjectPermission.READ_REPOSITORY in permissions)
+        if (!canReview && ProjectPermission.VIEW_MEMBERS !in permissions) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "Access to implementation history denied")
         }
 

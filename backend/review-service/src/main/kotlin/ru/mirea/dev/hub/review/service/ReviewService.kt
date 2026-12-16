@@ -355,7 +355,9 @@ class ReviewService(
             throw ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found")
         }
 
-        if (!actor.isReviewer && ProjectPermission.VIEW_MEMBERS !in permissions) {
+        val canReview = actor.isReviewer &&
+            ("ADMIN" !in actor.roles || ProjectPermission.READ_REPOSITORY in permissions)
+        if (!canReview && ProjectPermission.VIEW_MEMBERS !in permissions) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "Review access denied")
         }
 
