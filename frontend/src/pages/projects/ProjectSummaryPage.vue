@@ -5,6 +5,10 @@ import RepositoryBrowser from '@/widgets/repository-browser/RepositoryBrowser.vu
 import CommitDetails from './CommitDetails.vue'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { usePermissions } from '@/entities/access/access'
+import { useProject } from '@/entities/project/project'
+import { typeLabels, statusLabels, visibilityLabels } from '@/entities/project/types'
+import ProfileDisplayName from '@/entities/profile/ProfileDisplayName.vue'
+import { Lock } from 'lucide-vue-next'
 import { repositoryApi } from '@/entities/repository/api'
 import { repositoryStatusLabels, type CreatePullRequestRequest } from '@/entities/repository/types'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -18,6 +22,7 @@ import { Textarea } from '@/components/ui/textarea'
 const route = useRoute()
 const router = useRouter()
 const projectId = computed(() => String(route.params.id ?? ''))
+const { data: summaryProject, isPending: summaryPending, error: summaryError } = useProject(projectId)
 const client = useQueryClient()
 const { hasPermission, isPending: permissionsLoading, error: permissionsError } = usePermissions(projectId)
 const canRead = computed(() => hasPermission('READ_REPOSITORY'))
@@ -183,7 +188,37 @@ async function mergePull() {
   <section class="min-w-0 space-y-4">
     <p v-if="permissionsLoading" class="text-sm text-muted-foreground">Загрузка…</p>
     <Alert v-else-if="permissionsError" variant="destructive"><AlertDescription>{{ permissionsError.message }}</AlertDescription></Alert>
-    <p v-else-if="!canRead" class="text-sm text-muted-foreground">Нет доступа к исходному коду проекта.</p>
+    <!-- Project overview without repository access -->
+    <template v-else-if="!canRead">
+      <p v-if="summaryPending" class="text-sm text-muted-foreground">Загрузка…</p>
+      <Alert v-else-if="summaryError" variant="destructive">
+        <AlertDescription>{{ summaryError.message }}</AlertDescription>
+      </Alert>
+      <template v-else-if="summaryProject">
+        <dl class="divide-y border-y text-sm">
+          <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
+            <dt class="text-muted-foreground">Владелец</dt>
+            <dd class="min-w-0 break-words font-medium"><ProfileDisplayName :user-id="summaryProject.ownerId" /></dd>
+          </div>
+          <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
+            <dt class="text-muted-foreground">Тип проекта</dt>
+            <dd class="font-medium">{{ typeLabels[summaryProject.type] }}</dd>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+            <dt class="text-muted-foreground">Статус</dt>
+            <dd><Badge variant="secondary">{{ statusLabels[summaryProject.status] }}</Badge></dd>
+          </div>
+          <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
+            <dt class="text-muted-foreground">Видимость</dt>
+            <dd class="font-medium">{{ visibilityLabels[summaryProject.visibility] }}</dd>
+          </div>
+        </dl>
+        <p class="flex items-start gap-2 text-sm text-muted-foreground">
+          <Lock class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>Исходный код доступен пользователям с соответствующими правами.</span>
+        </p>
+      </template>
+    </template>
     <p v-else-if="listLoading" class="text-sm text-muted-foreground">Загрузка репозитория…</p>
     <Alert v-else-if="listError" variant="destructive"><AlertDescription>{{ listError.message }}</AlertDescription></Alert>
     <p v-else-if="!repositories?.length" class="text-sm text-muted-foreground">Репозиторий проекта ещё не создан.</p>
