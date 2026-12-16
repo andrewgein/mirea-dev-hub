@@ -58,3 +58,55 @@
 
 Ориентация не только на совместную разработку программного обеспечения, но и на взаимодействие студентов с университетом, преемственность проектов и управление процессом их внедрения.
 
+---
+
+## Демонстрационный стенд
+
+- **Публичный URL:** `https://mirea-dev-hub.ru/projects`
+- **Роли в системе:** `STUDENT` (студент), `EXPERT` (эксперт подразделения), `ADMIN` (администратор).
+- **Тестовые учётные записи:** передаются Организатору по закрытому каналу (не публикуются в открытом репозитории согласно требованиям безопасности). В демонстрации используются только обезличенные тестовые данные.
+
+## Архитектура и состав системы
+
+- **Frontend:** Vue 3, TypeScript, Vite, Tailwind CSS, TanStack Vue Query (`frontend/`).
+- **API Gateway:** Spring Cloud Gateway (WebFlux) (`backend/api-gateway/`).
+- **11 доменных микросервисов (Kotlin, Spring Boot 3.5, gRPC, Transactional Outbox):**
+  `auth-service`, `profile-service`, `organization-service`, `project-service`, `access-service`, `repository-service`, `implementation-service`, `review-service`, `transfer-service`, `search-service`, `notification-service`.
+- **Инфраструктура и хранилища:** Gitea (Git-сервер и REST API, лицензия MIT), PostgreSQL 17, Apache Kafka 4.0, Redis 7.4, OpenSearch, Nginx.
+- **Внешние сервисы:** платформа полностью автономна внутри Docker-контура; внешние платные API и облачные сервисы не требуются.
+
+## Инструкция по запуску
+
+### Требования
+- **Для запуска в контейнерах:** Docker Engine + Docker Compose v2.
+- **Для локальной сборки из исходников:** JDK 17 (Gradle Wrapper), Node.js 20+.
+
+### 1. Подготовка конфигурации (без секретов в репозитории)
+1. Скопируйте шаблон переменных окружения:
+   ```sh
+   cp deploy/.env.example /opt/mirea-dev-hub/.env
+   ```
+2. Заполните в `.env` домены (`APP_HOST`, `AUTH_HOST`, `GATEWAY_PUBLIC_ORIGIN`, `AUTH_ISSUER`) и сгенерируйте независимые секреты для баз данных, Redis, gRPC-ключей, Gitea и OAuth2-клиентов.
+3. Подготовьте PKCS#12 ключ подписи токенов `auth-service` по пути `$DEPLOY_DIR/secrets/signing.p12` (значение пароля укажите в `AUTH_KEY_STORE_PASSWORD`).
+
+### 2. Развёртывание через Docker Compose
+Запуск полного стека выполняется скриптом `deploy/deploy.sh` с использованием `deploy/compose.yml`:
+```sh
+export DEPLOY_DIR=/opt/mirea-dev-hub
+export IMAGE_PREFIX=ghcr.io/andrewgein/mirea-dev-hub
+export IMAGE_TAG=<40-символьный_SHA_коммита>
+sh deploy/deploy.sh
+```
+Скрипт выполняет валидацию `compose.yml`, загрузку образов, инициализацию БД (`deploy/postgres/init.sh`), запуск сервисов с проверкой healthcheck и выводит статус (`docker compose ps`).
+
+### 3. Локальный запуск фронтенда (для разработки)
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+Сборка production-бандла:
+```sh
+npm run build
+```
+
