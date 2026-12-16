@@ -1,6 +1,9 @@
 package ru.mirea.dev.hub.auth.config
 
 import org.springframework.context.annotation.Bean
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache
+import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler
+import java.net.URI
 import org.springframework.context.annotation.Configuration
 import org.springframework.core.annotation.Order
 import org.springframework.http.HttpMethod
@@ -23,7 +26,20 @@ import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher
 
 @Configuration
 @EnableWebSecurity
-class SecurityConfig {
+class SecurityConfig(
+    private val properties: AuthProperties
+) {
+
+    @Bean
+    fun authorizationRequestCache() =
+        HttpSessionRequestCache().apply {
+            setSessionAttrName("DEVHUB_OAUTH2_SAVED_REQUEST")
+            setRequestMatcher { request ->
+                request.method == "GET" &&
+                    request.requestURI ==
+                    request.contextPath + "/oauth2/authorize"
+            }
+        }
 
     @Bean
     fun passwordEncoder(): PasswordEncoder =
@@ -34,6 +50,9 @@ class SecurityConfig {
     fun authorizationServerSecurityFilterChain(http: HttpSecurity): SecurityFilterChain {
         val configurer = OAuth2AuthorizationServerConfigurer.authorizationServer()
         http.securityMatcher(configurer.endpointsMatcher)
+            .requestCache {
+                it.requestCache(authorizationRequestCache())
+            }
             .with(configurer) {
                 it.oidc(Customizer.withDefaults())
             }
@@ -104,7 +123,22 @@ class SecurityConfig {
         http: HttpSecurity
     ): SecurityFilterChain {
 
+        val requestCache = authorizationRequestCache()
+
+        val successHandler =
+            SavedRequestAwareAuthenticationSuccessHandler().apply {
+                setRequestCache(requestCache)
+                setDefaultTargetUrl(
+                    URI.create(properties.gatewayRedirectUri)
+                        .resolve("/oauth2/authorization/devhub")
+                        .toString()
+                )
+            }
+
         http
+            .requestCache {
+                it.requestCache(requestCache)
+            }
             .authorizeHttpRequests {
 
                 it.requestMatchers(
@@ -119,6 +153,7 @@ class SecurityConfig {
             .formLogin {
                 it.loginPage("/login")
                 it.loginProcessingUrl("/login")
+                it.successHandler(successHandler)
                 it.failureUrl("/login?error")
                 it.permitAll()
             }

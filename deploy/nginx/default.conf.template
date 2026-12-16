@@ -53,6 +53,13 @@ server {
     set $auth_upstream http://auth-service:9000;
     location ^~ /api/ { return 404; }
     location ^~ /actuator/ { return 404; }
+    location = /projects {
+      return 302 https://${APP_HOST}$request_uri;
+    }
+
+    location ^~ /projects/ {
+      return 302 https://${APP_HOST}$request_uri;
+    }
     location / {
         proxy_pass $auth_upstream;
         include /etc/nginx/snippets/devhub-proxy.conf;
